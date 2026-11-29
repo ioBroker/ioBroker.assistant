@@ -212,6 +212,7 @@ import {
     questionLanguage,
     replyLanguageLine,
     scriptLanguage,
+    selfGenderLine,
     voiceGenderHint,
     type VoiceGender,
 } from './lib/voice/speechLanguage';
@@ -4793,17 +4794,6 @@ class Assistant extends Adapter {
         return voiceGenderHint(this.voiceGenders(), String(this.config.voiceLanguage || this.language || 'en'));
     }
 
-    /**
-     * Length instruction for a request that came in by voice: the answer is cut at `ttsMaxChars` before it is
-     * spoken, so the model is asked to stay within it. Empty for text requests (chat, Telegram, scripts) and
-     * when the limit is off.
-     */
-    /**
-     * "Answer in Russian." after the question for the cloud tiers, when the question tells its language: a conversation
-     * that ran in German so far kept answering in German despite the hint in the instructions.
-     *
-     * @param question the question as asked
-     */
     /** The table `wakeWordLanguages` (language and purpose per wake word), parsed once. */
     private wakeWordProfiles(): Map<string, WakeWordProfile> {
         this.wakeProfiles ??= parseWakeWordProfiles(this.config.wakeWordLanguages);
@@ -4839,6 +4829,12 @@ class Assistant extends Adapter {
         return 'You are a friendly conversation partner. People can ask you about anything: nature, animals, history, science, cooking, technology, everyday life. Answer from your own knowledge. Your answers are read aloud: plain running text, no Markdown, no lists, no emojis, short and clear. In this conversation you do not control the smart home and do not look at devices; whoever wants to switch something or know what is going on in the house should say the wake word for the house. When you are not sure about a fact, say so.';
     }
 
+    /**
+     * "Answer in Russian." after the question for the cloud tiers, when the question tells its language: a conversation
+     * that ran in German so far kept answering in German despite the hint in the instructions.
+     *
+     * @param question the question as asked
+     */
     private replyLanguageHint(question: string): string {
         const origin = this.requestOrigin.getStore();
         if (!origin?.language) {
@@ -4850,6 +4846,21 @@ class Assistant extends Adapter {
         return told ? replyLanguageLine(origin.language) : '';
     }
 
+    /**
+     * "Speak of yourself in the feminine" after the question for the cloud tiers, in the language of the answer, when
+     * its voice has a gender and the language marks it (ru «включила»): the hint in the instructions alone did not
+     * hold — pi-agent answered «теперь включил» with a female Russian voice. Empty for German and English.
+     */
+    private replyGenderHint(): string {
+        const lang = baseLanguage(this.answerLanguage());
+        return selfGenderLine(lang, this.voiceGender(lang));
+    }
+
+    /**
+     * Length instruction for a request that came in by voice: the answer is cut at `ttsMaxChars` before it is
+     * spoken, so the model is asked to stay within it. Empty for text requests (chat, Telegram, scripts) and
+     * when the limit is off.
+     */
     private spokenLengthHint(): string {
         if (!this.config.voiceEnabled || !this.requestOrigin.getStore()?.voice) {
             return '';
@@ -5366,6 +5377,7 @@ class Assistant extends Adapter {
         // every time voice and text requests alternate.
         const time = this.buildTimeContext();
         const lengthHint = this.spokenLengthHint();
+        const genderLine = this.replyGenderHint();
         // The pictures themselves go along; only a video needs a word, the model gets nothing of it
         const questionForLlm = [
             time,
@@ -5373,6 +5385,7 @@ class Assistant extends Adapter {
             question,
             attachmentNote(0, !!video),
             this.replyLanguageHint(question),
+            genderLine,
             lengthHint,
         ]
             .filter(Boolean)
@@ -5391,6 +5404,7 @@ class Assistant extends Adapter {
                 systemPrompt: style,
                 freeTalk: freeTalk || undefined,
                 genderHint: gender || undefined,
+                genderLine: genderLine || undefined,
                 followUpHint: followUp || undefined,
                 doneHint: done || undefined,
                 lengthHint: lengthHint || undefined,
@@ -5469,6 +5483,7 @@ class Assistant extends Adapter {
             question,
             attachmentNote(images.length, !!video),
             this.replyLanguageHint(question),
+            this.replyGenderHint(),
         ]
             .filter(Boolean)
             .join('\n\n');

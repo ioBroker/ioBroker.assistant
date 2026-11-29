@@ -446,6 +446,39 @@ export function voiceGenderHint(genders: Record<string, VoiceGender>, promptLang
     return `The gender of your voice per answer language: ${list}. When you speak of yourself in that language, use the grammatical gender of that voice, in text answers too.`;
 }
 
+/** "Speak of yourself in the feminine" in the language itself, for the languages {@link SELF_FORMS} knows. */
+const SELF_GENDER_LINES: Record<string, Record<VoiceGender, string>> = {
+    ru: { female: 'О себе говори в женском роде', male: 'О себе говори в мужском роде' },
+    uk: { female: 'Про себе говори в жіночому роді', male: 'Про себе говори в чоловічому роді' },
+    be: { female: 'Пра сябе кажы ў жаночым родзе', male: 'Пра сябе кажы ў мужчынскім родзе' },
+    pl: { female: 'Mów o sobie w rodzaju żeńskim', male: 'Mów o sobie w rodzaju męskim' },
+    cs: { female: 'O sobě mluv v ženském rodě', male: 'O sobě mluv v mužském rodě' },
+};
+
+/**
+ * One line for the user turn of a cloud model: speak of yourself in the gender of the voice that reads the answer. The
+ * hint in the system prompt ({@link voiceGenderHint}) was not enough — pi-agent answered «теперь включил» with a
+ * female Russian voice, after earlier turns in the male form. '' for a language whose speaker has no grammatical gender
+ * ("ich habe", "I did") or without a gender.
+ *
+ * @param lang ISO-639-1 code of the answer
+ * @param gender gender of the voice for that language
+ */
+export function selfGenderLine(lang: string, gender: VoiceGender | ''): string {
+    const base = baseLanguage(lang);
+    const forms = SELF_FORMS[base];
+    if (!gender || !forms) {
+        return '';
+    }
+    const other: VoiceGender = gender === 'female' ? 'male' : 'female';
+    const own = SELF_GENDER_LINES[base];
+    if (own) {
+        const not = { ru: 'а не', uk: 'а не', be: 'а не', pl: 'a nie', cs: 'ne' }[base as 'ru'];
+        return `${own[gender]}: «${forms[gender]}», ${not} «${forms[other]}».`;
+    }
+    return `Speak of yourself in the ${gender === 'female' ? 'feminine' : 'masculine'} form: «${forms[gender]}», not «${forms[other]}».`;
+}
+
 /** Log of the TTS layer. */
 interface Logger {
     debug(msg: string): void;

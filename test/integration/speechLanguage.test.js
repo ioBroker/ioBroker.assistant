@@ -14,6 +14,7 @@ const {
     replyLanguageLine,
     cellGender,
     parseVoiceGenders,
+    selfGenderLine,
     voiceGenderHint,
 } = require('../../build/lib/voice/speechLanguage');
 const { AwsTts } = require('../../build/lib/voice/aws');
@@ -150,6 +151,22 @@ test('voiceGenderHint: the gender per answer language with an example, in the pr
     // other prompt languages get the English text
     const en = voiceGenderHint({ uk: 'male' }, 'fr');
     assert.match(en, /^The gender of your voice per answer language: Ukrainian – male \(«я зробив», not «я зробила»\)\./);
+});
+
+test('selfGenderLine: a line for the user turn in the language of the answer', () => {
+    // field case 2026-11-29: female Russian voice, pi-agent said «теперь включил» despite the system prompt
+    assert.equal(selfGenderLine('ru', 'female'), 'О себе говори в женском роде: «я сделала», а не «я сделал».');
+    assert.equal(selfGenderLine('ru-RU', 'male'), 'О себе говори в мужском роде: «я сделал», а не «я сделала».');
+    assert.equal(selfGenderLine('uk', 'female'), 'Про себе говори в жіночому роді: «я зробила», а не «я зробив».');
+    assert.equal(selfGenderLine('pl', 'male'), 'Mów o sobie w rodzaju męskim: «zrobiłem», a nie «zrobiłam».');
+    assert.equal(selfGenderLine('cs', 'female'), 'O sobě mluv v ženském rodě: «udělala jsem», ne «udělal jsem».');
+    // a language with an example but without an own line: English text with the example
+    assert.equal(selfGenderLine('fr', 'female'), 'Speak of yourself in the feminine form: «je suis prête», not «je suis prêt».');
+    // German and English do not mark it, no gender: nothing
+    assert.equal(selfGenderLine('de', 'male'), '');
+    assert.equal(selfGenderLine('en', 'female'), '');
+    assert.equal(selfGenderLine('ru', ''), '');
+    assert.equal(selfGenderLine('', 'female'), '');
 });
 
 test('cellLanguage: the code at the start, also of a saved label', () => {

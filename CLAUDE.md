@@ -28,6 +28,12 @@ Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`
   Geschlecht an („собеседница“, „не уверена“); feste ru-Antworten per `bySelf`/`gender`-Wert (`нашла/нашёл` in
   music/youtube, `Отправила/Отправил` quick, `разобрала`, `поняла`, `Сделала громче`) — ohne Angabe weiblich wie bisher.
   Lokales LLM und smart-t2c-Antworten bleiben unberührt. Tests: `speechLanguage.test.js` + die Reply-Tests.
+  **Zeile hinter der Frage** (Feldbericht 2026-11-29, Satellit `sd-panel154`, ru = nadine weiblich: pi-agent sagte
+  trotzdem „теперь включил“ — der Hinweis im System-Prompt allein hielt nicht, wie früher bei der Antwortsprache):
+  `selfGenderLine(lang, gender)` („О себе говори в женском роде: «я сделала», а не «я сделал».“; ru/uk/be/pl/cs in der
+  Sprache, fr/es/it/pt/el englisch mit Beispiel, de/en nichts) → `main.replyGenderHint()` in der Antwortsprache
+  (`answerLanguage()`) hinter `replyLanguageHint` im User-Turn von Cloud-LLM und pi-agent (Trace: `genderLine`).
+  Nicht live geprüft.
   **Automatisch** (leere Spalte, Nutzerwunsch 2026-11-29): `TtsEngine.voiceGender?(lang)` — Azure per `getVoicesAsync`
   (`VoiceInfo.gender`, nur für die eingestellte Stimme, die die Sprache spricht; Azures eigene Stimme = ''), Polly per
   `DescribeVoices` (alle Seiten, einmal; ohne Liste die Standardstimmen, alle weiblich), OpenAI/Piper/OpenRouter per
