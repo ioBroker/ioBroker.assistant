@@ -1,4 +1,8 @@
 # Older changes
+## 1.13.0 (2026-11-20)
+* (@GermanBluefox) Music from Spotify: "play Bohemian Rhapsody by Queen", "play the album … in the kitchen", "play my playlist …" (also in German and Russian) find the song, album, artist or playlist and play it on a Spotify Connect device (table "Spotify players" on the Services tab, needs spotify-premium 3.3.0 or newer); LLM tools `play_music` and `music_player`, message `playMusic`
+* (@GermanBluefox) Music clips on the TV: "play the clip Bohemian Rhapsody by Queen", "play the music video … by …" (also in German and Russian) search the clip on YouTube and play it on the YouTube player; so does a song for a TV
+
 ## 1.12.1 (2026-11-19)
 * (@GermanBluefox) Voice per answer language: the language is a drop-down now. A language picked from the suggestions was saved as its label (e.g. "de – Deutsch") and the row was never used; such rows get the language code on the first start
 * (@GermanBluefox) Spoken requests: the speech recognition no longer waits for the device names it gets as hints (up to 3 s on large installations each time a minute had passed since the last request); the last list is used while a new one is built
