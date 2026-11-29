@@ -517,6 +517,14 @@ speech recognition/synthesis available; **it does not open any network port**. T
   because the voices belong to the model. Azure, AWS and Piper have no model choice — there it is the voice alone.
   Voice and model are offered in drop-downs (the voices for the language and model of the row); ▶ at the end of a
   row speaks a test sentence in its language with exactly this row, also before saving.
+  The column **Voice gender** (female/male) tells the assistant how to speak of itself in that language: a female
+  Russian voice says "я сделала", a male one "я сделал". It applies to the cloud model and pi-agent (one line in the
+  system prompt) and to the fixed Russian answers ("Сделала громче"). "Automatic" takes the gender from the voice list
+  of Azure and AWS, or from the name of a known voice (OpenAI, Piper speakers like `thorsten`/`irina`, Gemini,
+  ElevenLabs, HeyGen and Kokoro on OpenRouter); the log tells at the start what was found and where it is missing.
+  Not known are e.g. Azure without a voice set for the language and Piper voices with several speakers — set the
+  column there. Without a gender the fixed answers stay female as before. For the voice set above, a row with only
+  language and gender is enough.
   A question in another language gets its answer in that language too: Cyrillic tells Russian, and English and
   German are told apart by their small words ("what time is it" on a German satellite → English answer and
   voice). This is what the built-in answers (time, devices, timers …) use; short commands like "Licht an" stay in

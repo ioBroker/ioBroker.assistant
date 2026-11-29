@@ -18,6 +18,7 @@ import {
 import { isoToLocale } from './lang';
 import type { SttEngine } from './stt';
 import type { TtsEngine, TtsResult } from './tts';
+import type { VoiceGender } from './voiceGender';
 
 export interface AwsCreds {
     accessKeyId: string;
@@ -37,6 +38,27 @@ const DEFAULT_POLLY_VOICE: Record<string, string> = {
     pl: 'Ewa',
     pt: 'Ines',
 };
+
+/** The default voices are all female (Polly's voice list); used when the list cannot be read. */
+const DEFAULT_POLLY_GENDER: Record<string, VoiceGender> = Object.fromEntries(
+    Object.values(DEFAULT_POLLY_VOICE).map(voice => [voice, 'female' as const]),
+);
+
+/** Voice id (lower case) → gender of every Polly voice, all pages of DescribeVoices. */
+async function pollyGenders(client: PollyClient): Promise<Map<string, VoiceGender>> {
+    const genders = new Map<string, VoiceGender>();
+    let token: string | undefined;
+    do {
+        const res = await client.send(new DescribeVoicesCommand(token ? { NextToken: token } : {}));
+        for (const v of res.Voices || []) {
+            if (v.Id && (v.Gender === 'Female' || v.Gender === 'Male')) {
+                genders.set(v.Id.toLowerCase(), v.Gender === 'Female' ? 'female' : 'male');
+            }
+        }
+        token = res.NextToken;
+    } while (token);
+    return genders;
+}
 
 /** ~100 ms of 16 kHz mono 16-bit PCM per Transcribe audio chunk. */
 const STT_CHUNK_BYTES = 3200;
@@ -122,12 +144,28 @@ export class AwsTts implements TtsEngine {
         return this.speak(ssml, lang, 'ssml');
     }
 
-    private async speak(text: string, lang: string, textType: 'text' | 'ssml'): Promise<TtsResult> {
+    /** The voice that speaks `lang`: the set voice only for its language — Vicki reads no Russian, Tatyana does. */
+    private voiceFor(lang: string): string {
         const iso = (lang || 'en').split('-')[0].toLowerCase();
         const home = (this.language || '').split('-')[0].toLowerCase();
-        // the set voice only for its language: Vicki reads no Russian, Tatyana does
         const own = this.voice && (!home || iso === home || !DEFAULT_POLLY_VOICE[iso]) ? this.voice : '';
-        const voice = own || DEFAULT_POLLY_VOICE[iso] || this.voice || 'Joanna';
+        return own || DEFAULT_POLLY_VOICE[iso] || this.voice || 'Joanna';
+    }
+
+    /** Gender of every Polly voice (one DescribeVoices), once. */
+    private genders: Promise<Map<string, VoiceGender>> | null = null;
+
+    async voiceGender(lang: string): Promise<VoiceGender | ''> {
+        const voice = this.voiceFor(lang);
+        this.genders ??= pollyGenders(this.client).catch(() => {
+            this.genders = null; // try again next time
+            return new Map<string, VoiceGender>();
+        });
+        return (await this.genders).get(voice.toLowerCase()) || DEFAULT_POLLY_GENDER[voice] || '';
+    }
+
+    private async speak(text: string, lang: string, textType: 'text' | 'ssml'): Promise<TtsResult> {
+        const voice = this.voiceFor(lang);
         const resp = await this.client.send(
             new SynthesizeSpeechCommand({
                 Text: text,

@@ -1628,7 +1628,7 @@
                     "newLine": true,
                     "type": "table",
                     "label": "Voice per answer language",
-                    "help": "An answer in another language than the satellites listen in (e.g. pi-agent answers a Russian question in Russian) is spoken with the voice of its language, not spelled letter by letter by the voice above. Without a row the provider's default voice for that language is used. Voice names of the speech output provider, e.g. ru → ru_RU-dmitri-medium (Piper), ru-RU-SvetlanaNeural (Azure), Tatyana (AWS). The model (OpenAI and OpenRouter only) replaces the TTS model above for this language, e.g. ru → elevenlabs/eleven-multilingual-v2; without a voice another OpenRouter model takes its first voice for the language.",
+                    "help": "An answer in another language than the satellites listen in (e.g. pi-agent answers a Russian question in Russian) is spoken with the voice of its language, not spelled letter by letter by the voice above. Without a row the provider's default voice for that language is used. Voice names of the speech output provider, e.g. ru → ru_RU-dmitri-medium (Piper), ru-RU-SvetlanaNeural (Azure), Tatyana (AWS). The model (OpenAI and OpenRouter only) replaces the TTS model above for this language, e.g. ru → elevenlabs/eleven-multilingual-v2; without a voice another OpenRouter model takes its first voice for the language. The gender of the voice makes the assistant speak of itself in that form (ru: «я сделала» for a female voice instead of «я сделал»). Automatic = from the voice list of Azure and AWS, or from the name of a known voice (OpenAI, Piper, Gemini, ElevenLabs, HeyGen, Kokoro on OpenRouter); set it for the other voices. A row with only language and gender is enough for the voice above.",
                     "hidden": "!data.voiceEnabled",
                     "xs": 12,
                     "sm": 12,
@@ -1664,7 +1664,7 @@
                             "type": "autocompleteSendTo",
                             "attr": "voice",
                             "title": "Voice (optional)",
-                            "width": "38%",
+                            "width": "32%",
                             "command": "getVoices",
                             "jsonData": "{\"ttsProvider\":\"${globalData.ttsProvider}\",\"language\":\"${data.language || globalData.voiceLanguage}\",\"openrouterTtsModel\":\"${data.model || globalData.openrouterTtsModel}\",\"voiceCredentialType\":\"${globalData.voiceCredentialType}\",\"voiceApiKey\":\"${globalData.voiceApiKey}\",\"voiceCredentialId\":\"${globalData.voiceCredentialId}\",\"azureSpeechKey\":\"${globalData.azureSpeechKey}\",\"azureSpeechRegion\":\"${globalData.azureSpeechRegion}\",\"azureCredentialId\":\"${globalData.azureCredentialId}\",\"awsAccessKeyId\":\"${globalData.awsAccessKeyId}\",\"awsSecretAccessKey\":\"${globalData.awsSecretAccessKey}\",\"awsRegion\":\"${globalData.awsRegion}\",\"awsCredentialId\":\"${globalData.awsCredentialId}\"}",
                             "alsoDependsOn": ["language", "model"],
@@ -1674,10 +1674,22 @@
                             "type": "autocompleteSendTo",
                             "attr": "model",
                             "title": "TTS model (optional)",
-                            "width": "38%",
+                            "width": "30%",
                             "command": "getTtsModels",
                             "jsonData": "{\"ttsProvider\":\"${globalData.ttsProvider}\"}",
                             "freeSolo": true
+                        },
+                        {
+                            "type": "select",
+                            "attr": "gender",
+                            "title": "Voice gender",
+                            "width": "14%",
+                            "default": "",
+                            "options": [
+                                { "label": "Automatic", "value": "" },
+                                { "label": "Female", "value": "female" },
+                                { "label": "Male", "value": "male" }
+                            ]
                         },
                         {
                             "type": "custom",

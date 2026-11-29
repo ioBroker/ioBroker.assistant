@@ -293,4 +293,6 @@ test('quickReply speaks the language of the question', () => {
         'Die Kamera Keller kenne ich nicht. Ich kenne: Haustür, Einfahrt oder Garten.',
     );
     assert.equal(quickReply('ru', 'pictureSent', { what: 'Вход' }), 'Отправила тебе снимок: Вход.');
+    // a male voice speaks of itself as a man
+    assert.equal(quickReply('ru', 'pictureSent', { what: 'Вход', gender: 'male' }), 'Отправил тебе снимок: Вход.');
 });

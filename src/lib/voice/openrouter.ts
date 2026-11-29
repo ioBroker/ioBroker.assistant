@@ -13,6 +13,7 @@ import { OPENROUTER_HEADERS, PROVIDER_PRESETS } from '../llm';
 import { pcmToWav, type SttEngine } from './stt';
 import type { TtsEngine, TtsResult } from './tts';
 import { voiceFitsLanguage } from './speechLanguage';
+import { knownVoiceGender, type VoiceGender } from './voiceGender';
 
 /** Speech-to-text model when none is configured: Whisper large v3 turbo, multilingual and the cheapest Whisper */
 export const DEFAULT_OPENROUTER_STT_MODEL = 'openai/whisper-large-v3-turbo';
@@ -186,6 +187,10 @@ export class OpenRouterTts implements TtsEngine {
         } catch {
             return this.voice;
         }
+    }
+
+    async voiceGender(lang: string): Promise<VoiceGender | ''> {
+        return knownVoiceGender('openrouter', await this.voiceFor(lang), this.model);
     }
 
     async synthesize(text: string, lang: string): Promise<TtsResult> {

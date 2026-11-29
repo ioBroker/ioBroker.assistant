@@ -7,6 +7,7 @@ import { isoToLocale } from './lang';
 import { voiceFitsLanguage } from './speechLanguage';
 import type { SttEngine } from './stt';
 import type { TtsEngine, TtsResult } from './tts';
+import type { VoiceGender } from './voiceGender';
 
 /** List available Azure voices (short names like 'de-DE-KatjaNeural'), optionally filtered by locale. */
 export async function listAzureVoices(key: string, region: string, locale: string): Promise<string[]> {
@@ -18,6 +19,27 @@ export async function listAzureVoices(key: string, region: string, locale: strin
             return res.voices.map(v => v.shortName);
         }
         throw new Error(res.errorDetails || 'Azure voice list failed');
+    } finally {
+        synth.close();
+    }
+}
+
+/** The gender of an Azure voice ('de-DE-KatjaNeural') from the voice list of its locale. */
+async function azureVoiceGender(key: string, region: string, voice: string): Promise<VoiceGender | ''> {
+    const speechConfig = sdk.SpeechConfig.fromSubscription(key, region);
+    const synth = new sdk.SpeechSynthesizer(speechConfig, null);
+    try {
+        const locale = /^[a-z]{2,3}-[A-Z]{2}/.exec(voice)?.[0] || '';
+        const res = await synth.getVoicesAsync(locale);
+        if (res.reason !== sdk.ResultReason.VoicesListRetrieved) {
+            throw new Error(res.errorDetails || 'Azure voice list failed');
+        }
+        const info = res.voices.find(v => v.shortName.toLowerCase() === voice.toLowerCase());
+        return info?.gender === sdk.SynthesisVoiceGender.Female
+            ? 'female'
+            : info?.gender === sdk.SynthesisVoiceGender.Male
+              ? 'male'
+              : '';
     } finally {
         synth.close();
     }
@@ -80,6 +102,21 @@ export class AzureTts implements TtsEngine {
         /** Full Azure voice name (e.g. 'de-DE-KatjaNeural'); empty → pick by language. */
         private readonly voice: string,
     ) {}
+
+    /** The gender of the set voice from Azure's voice list, once; '' for Azure's own voice of the language. */
+    private gender: Promise<VoiceGender | ''> | null = null;
+
+    voiceGender(lang: string): Promise<VoiceGender | ''> {
+        // without a voice that speaks the language Azure picks its own — which one, its API does not tell
+        if (!this.voice || !voiceFitsLanguage(this.voice, lang)) {
+            return Promise.resolve('');
+        }
+        this.gender ??= azureVoiceGender(this.key, this.region, this.voice).catch(() => {
+            this.gender = null; // try again next time
+            return '' as const;
+        });
+        return this.gender;
+    }
 
     synthesize(text: string, lang: string): Promise<TtsResult> {
         return this.speak(lang, (synth, resolve, reject) => synth.speakTextAsync(text, resolve, reject));

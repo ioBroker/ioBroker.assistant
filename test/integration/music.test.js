@@ -581,6 +581,9 @@ test('musicReply: every reply in every language, played by uri is not read out',
         musicReply('de', 'notFound', { kind: 'track', query: '', artist: 'Queen' }),
         'Ich habe auf Spotify keinen Titel von Queen gefunden.',
     );
+    // «нашла» as before, «нашёл» for a male voice
+    assert.match(musicReply('ru', 'notFound', { kind: 'track', query: 'X' }), /^На Spotify не нашла /);
+    assert.match(musicReply('ru', 'notFound', { kind: 'track', query: 'X', gender: 'male' }), /^На Spotify не нашёл /);
 });
 
 test('spotifyTooOld: messages since spotify-premium 3.3.0', () => {

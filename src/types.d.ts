@@ -263,8 +263,11 @@ export interface AdapterConfig {
     voskModel: string;
     /** Local Piper voice name, e.g. 'de_DE-thorsten-medium' ('' → default per language). */
     piperVoice: string;
-    /** Voice of the TTS provider per answer language, e.g. ru → ru_RU-dmitri-medium; empty = the voice above. */
-    ttsVoices?: { language: string; voice: string; model?: string }[];
+    /**
+     * Voice of the TTS provider per answer language, e.g. ru → ru_RU-dmitri-medium; empty = the voice above. `gender`
+     * ('female' | 'male' | '') is how the assistant speaks of itself in that language («я сделала»).
+     */
+    ttsVoices?: { language: string; voice: string; model?: string; gender?: string }[];
 
     /**
      * Where the speech credentials come from:

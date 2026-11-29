@@ -6,6 +6,8 @@
  * other tiers.
  */
 
+import type { VoiceGender } from './voice/speechLanguage';
+
 export type QuickLanguage = 'de' | 'en' | 'ru';
 
 /** A word of the sentence: as written (for names and texts) and lower case (for matching). */
@@ -391,6 +393,8 @@ export interface QuickReplyValues {
     what?: string;
     names?: string[];
     error?: string;
+    /** Gender of the voice: «отправила» or «отправил» ('' = female) */
+    gender?: VoiceGender | '';
 }
 
 const list = (lang: QuickLanguage, names: string[] = []): string => {
@@ -457,7 +461,7 @@ export function quickReply(language: string, key: QuickReplyKey, v: QuickReplyVa
             unknownScreen: `Экран ${n} мне неизвестен.${known}`,
             whichScreen: `На каком экране: ${names}?`,
             cannotShow: `${n} не умеет это показывать.`,
-            pictureSent: `Отправила ${n ? `(${n})` : 'тебе'} снимок: ${what}.`,
+            pictureSent: `${v.gender === 'male' ? 'Отправил' : 'Отправила'} ${n ? `(${n})` : 'тебе'} снимок: ${what}.`,
             pictureFailed: `Снимок (${what}) не пришёл${err}`,
             unknownCamera: `Камера ${n} мне неизвестна.${known}`,
             whichCamera: `Какую камеру ты имеешь в виду: ${names}?`,

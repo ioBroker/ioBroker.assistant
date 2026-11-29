@@ -308,5 +308,6 @@ test('youtubeReply speaks in the reply language', () => {
         'Switching TV on, then playing the video "X".',
     );
     assert.match(youtubeReply('ru', 'notFound', { kind: 'channel', query: 'X' }), /не нашла канал «X»/);
+    assert.match(youtubeReply('ru', 'notFound', { kind: 'channel', query: 'X', gender: 'male' }), /не нашёл канал «X»/);
     assert.match(youtubeReply('de', 'unknownPlayer', { query: 'Garage', names: 'A, B' }), /Garage.*A, B/);
 });

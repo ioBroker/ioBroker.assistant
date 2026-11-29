@@ -3,6 +3,7 @@
  * (Piper / Wyoming) plug in behind the same `TtsEngine` interface later.
  */
 import OpenAI from 'openai';
+import { knownVoiceGender, type VoiceGender } from './voiceGender';
 
 /** Who spoke a text — the request details show it (the table "voice per language" and the reserve make it vary). */
 export interface TtsVoice {
@@ -42,6 +43,11 @@ export interface TtsEngine {
      * Implemented by `CachedTts`; absent on a bare provider binding.
      */
     warm?(phrases: string[], lang: string): Promise<number>;
+    /**
+     * Gender of the voice that speaks `lang`, '' when not known: from the voice list of the provider (Azure, Polly) or
+     * from what is known of the voice ({@link knownVoiceGender}). The assistant speaks of itself in it.
+     */
+    voiceGender?(lang: string): Promise<VoiceGender | ''>;
 }
 
 /** OpenAI TTS voice ids. */
@@ -60,6 +66,10 @@ export class OpenAiTts implements TtsEngine {
         this.client = new OpenAI({ apiKey });
         this.voice = voice;
         this.model = model;
+    }
+
+    voiceGender(): Promise<VoiceGender | ''> {
+        return Promise.resolve(knownVoiceGender('openai', this.voice));
     }
 
     async synthesize(text: string, _lang: string): Promise<TtsResult> {

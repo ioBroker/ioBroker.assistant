@@ -12,6 +12,9 @@ const {
     LanguageTts,
     VoicePerLanguage,
     replyLanguageLine,
+    cellGender,
+    parseVoiceGenders,
+    voiceGenderHint,
 } = require('../../build/lib/voice/speechLanguage');
 const { AwsTts } = require('../../build/lib/voice/aws');
 const { createTtsEngine } = require('../../build/lib/voice/engines');
@@ -112,6 +115,41 @@ test('parseVoiceTable: ISO code → voice and model, rows without either skipped
         },
     );
     assert.deepEqual(parseVoiceTable(undefined), {});
+});
+
+test('parseVoiceGenders: the column "gender", also in a row without a voice', () => {
+    const rows = [
+        { language: 'ru', voice: 'ru-RU-SvetlanaNeural', gender: 'female' },
+        // only language and gender: the gender of the voice set above for German
+        { language: 'de – Deutsch', voice: '', model: '', gender: ' Male ' },
+        { language: 'uk', voice: 'x', gender: '' },
+        { language: 'pl', voice: 'x' },
+        { language: '', gender: 'female' },
+        { language: 'cs', gender: 'neutral' },
+        null,
+    ];
+    assert.deepEqual(parseVoiceGenders(rows), { ru: 'female', de: 'male' });
+    // the voices themselves are untouched: a row with a gender only makes no engine
+    assert.deepEqual(Object.keys(parseVoiceTable(rows)), ['ru', 'uk', 'pl']);
+    assert.deepEqual(parseVoiceGenders(undefined), {});
+    assert.equal(cellGender('FEMALE'), 'female');
+    assert.equal(cellGender('w'), '');
+    assert.equal(cellGender(1), '');
+});
+
+test('voiceGenderHint: the gender per answer language with an example, in the prompt language', () => {
+    assert.equal(voiceGenderHint({}, 'ru'), '');
+    const ru = voiceGenderHint({ ru: 'female' }, 'ru');
+    assert.match(ru, /русский – женский \(«я сделала», а не «я сделал»\)/);
+    assert.match(ru, /грамматический род/);
+    const de = voiceGenderHint({ ru: 'female', pl: 'male', de: 'male' }, 'de-DE');
+    assert.match(de, /Russisch – weiblich \(«я сделала», nicht «я сделал»\)/);
+    assert.match(de, /Polnisch – männlich \(«zrobiłem», nicht «zrobiłam»\)/);
+    // a language without an example is named alone
+    assert.match(de, /Deutsch – männlich[,.]/);
+    // other prompt languages get the English text
+    const en = voiceGenderHint({ uk: 'male' }, 'fr');
+    assert.match(en, /^The gender of your voice per answer language: Ukrainian – male \(«я зробив», not «я зробила»\)\./);
 });
 
 test('cellLanguage: the code at the start, also of a saved label', () => {

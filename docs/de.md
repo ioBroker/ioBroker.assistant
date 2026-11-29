@@ -534,6 +534,14 @@ wähle:
   die Stimme.
   Stimme und Modell gibt es als Auswahlliste (die Stimmen für Sprache und Modell der Zeile); ▶ am Ende einer Zeile
   spricht einen Testsatz in ihrer Sprache mit genau dieser Zeile, auch vor dem Speichern.
+  Die Spalte **Geschlecht der Stimme** (weiblich/männlich) sagt dem Assistenten, in welcher Form er in dieser Sprache
+  von sich spricht: eine weibliche russische Stimme sagt „я сделала“, eine männliche „я сделал“. Das gilt für das
+  Cloud-Modell und pi-agent (eine Zeile im System-Prompt) und für die festen russischen Antworten („Сделала громче“);
+  „Automatisch“ nimmt das Geschlecht aus der Stimmenliste von Azure und AWS oder aus dem Namen einer bekannten Stimme
+  (OpenAI, Piper-Sprecher wie `thorsten`/`irina`, Gemini, ElevenLabs, HeyGen und Kokoro über OpenRouter); das Log nennt
+  beim Start, was erkannt wurde und wo es fehlt. Unbekannt sind z. B. Azure ohne eingestellte Stimme für die Sprache
+  und Piper-Stimmen mit mehreren Sprechern — dort hilft die Spalte. Ohne Angabe bleiben die festen Antworten weiblich
+  wie bisher. Für die Stimme oben genügt eine Zeile nur mit Sprache und Geschlecht.
   Eine Frage in einer anderen Sprache bekommt ihre Antwort auch in dieser Sprache: Kyrillisch verrät Russisch,
   Englisch und Deutsch werden an ihren kleinen Wörtern erkannt („what time is it“ an einem deutschen Satelliten →
   englische Antwort und Stimme). Das nutzen die eingebauten Antworten (Uhrzeit, Geräte, Timer …); kurze Befehle wie

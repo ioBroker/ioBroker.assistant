@@ -20,6 +20,7 @@
  */
 import type { SttEngine } from './stt';
 import type { TtsEngine, TtsResult } from './tts';
+import type { VoiceGender } from './voiceGender';
 import type { VoiceLogger } from './download';
 
 /** One named engine in the chain. */
@@ -135,5 +136,10 @@ export class FallbackTts implements TtsEngine {
     /** Warm only the primary's cache: the fallback is for an outage, not for everyday phrases. */
     warm(phrases: string[], lang: string): Promise<number> {
         return this.engines[0]?.engine.warm?.(phrases, lang) ?? Promise.resolve(0);
+    }
+
+    /** The voice of the primary: the fallback only speaks during an outage. */
+    voiceGender(lang: string): Promise<VoiceGender | ''> {
+        return this.engines[0]?.engine.voiceGender?.(lang) ?? Promise.resolve('');
     }
 }

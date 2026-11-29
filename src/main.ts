@@ -205,11 +205,15 @@ import { SmartText2Command, type T2cOutcome } from './lib/smartT2c';
 import {
     AnswerLanguages,
     baseLanguage,
+    cellLanguage,
     normalizeVoiceTable,
+    parseVoiceGenders,
     parseVoiceTable,
     questionLanguage,
     replyLanguageLine,
     scriptLanguage,
+    voiceGenderHint,
+    type VoiceGender,
 } from './lib/voice/speechLanguage';
 import { AdapterInstaller, type InstallerAdapter } from './lib/installer';
 import {
@@ -544,6 +548,9 @@ function isDeferred(intent: NluIntent): boolean {
     return intent.delaySec !== undefined || !!intent.at;
 }
 
+/** Longest wait for a provider's voice list when the gender of a voice is looked up at the start. */
+const VOICE_GENDER_TIMEOUT_MS = 15_000;
+
 const FIXED_REPLIES: Record<'de' | 'en' | 'ru', string[]> = {
     de: ['Ok.', 'Erledigt.'],
     en: ['Okay.', 'Done.'],
@@ -747,6 +754,10 @@ class Assistant extends Adapter {
     }>();
     /** The table `wakeWordLanguages`: language and purpose per wake word; read once, the settings restart the adapter. */
     private wakeProfiles: Map<string, WakeWordProfile> | null = null;
+    /** Column "gender" of the table `ttsVoices` (ISO code → gender); read once like the wake word table. */
+    private genders: Record<string, VoiceGender> | null = null;
+    /** Gender of the voices as the providers tell it or the voices are known ({@link detectVoiceGenders}). */
+    private readonly detectedGenders: Record<string, VoiceGender> = {};
     /** Who is at home (roadmap B1); mirrored into `presence.*`. Null until onReady. */
     private presence: PresenceTracker | null = null;
     /** Satellites currently set to Do-Not-Disturb, by state id (mirrors `satellites.<id>.dnd`). */
@@ -1020,6 +1031,8 @@ class Assistant extends Adapter {
         if (cfg.voiceEnabled) {
             // The first spoken request then has its speech recognition hints at hand instead of building them
             void this.getNluDevices();
+            // how the assistant speaks of itself («я сделала»): asks Azure/Polly for their voice list
+            void this.detectVoiceGenders();
         }
 
         this.models = new ModelManager(this.instanceDataDir(), this.log);
@@ -4469,7 +4482,7 @@ class Assistant extends Adapter {
     private nothingHeardText(): string {
         const lang = String(this.config.voiceLanguage || this.language || 'en');
         return lang === 'ru'
-            ? 'В голосовом сообщении я ничего не разобрала.'
+            ? `В голосовом сообщении я ничего не ${this.bySelf('ru', 'разобрала', 'разобрал')}.`
             : lang === 'de'
               ? 'In der Sprachnachricht habe ich nichts verstanden.'
               : "I couldn't make out anything in the voice message.";
@@ -4701,6 +4714,86 @@ class Assistant extends Adapter {
     }
 
     /**
+     * Gender of the voice per language (ISO code → gender): the column "gender" of the table "voice per language",
+     * else what the voice tells ({@link detectVoiceGenders}). Empty without voice.
+     */
+    private voiceGenders(): Record<string, VoiceGender> {
+        this.genders ??= this.config.voiceEnabled ? parseVoiceGenders(this.config.ttsVoices) : {};
+        return { ...this.detectedGenders, ...this.genders };
+    }
+
+    /**
+     * The gender of the voices, where the provider tells it (Azure, Polly) or the voice is known (OpenAI, Piper,
+     * Gemini/ElevenLabs/HeyGen/Kokoro on OpenRouter): for the voice language and every language of the voice table and
+     * of the wake words. A gender set in the table is not asked for. Once, in the background, at the start — the first
+     * answers until then go without it.
+     */
+    private async detectVoiceGenders(): Promise<void> {
+        const configured = parseVoiceGenders(this.config.ttsVoices);
+        const languages = new Set([baseLanguage(String(this.config.voiceLanguage || this.language || 'en'))]);
+        for (const row of this.config.ttsVoices || []) {
+            languages.add(cellLanguage(row?.language));
+        }
+        for (const profile of this.wakeWordProfiles().values()) {
+            languages.add(baseLanguage(profile.language));
+        }
+        const open = [...languages].filter(lang => lang && !configured[lang]);
+        if (!open.length) {
+            return;
+        }
+        let tts: TtsEngine;
+        try {
+            tts = await this.buildTtsEngine();
+        } catch (e) {
+            this.log.debug(`Voice gender not detected: ${(e as Error).message}`);
+            return;
+        }
+        if (!tts.voiceGender) {
+            return;
+        }
+        const found: string[] = [];
+        const unknown: string[] = [];
+        for (const lang of open) {
+            let timer: NodeJS.Timeout | undefined;
+            const gender = await Promise.race([
+                tts.voiceGender(lang).catch(() => '' as const),
+                new Promise<''>(resolve => (timer = setTimeout(() => resolve(''), VOICE_GENDER_TIMEOUT_MS))),
+            ]);
+            clearTimeout(timer);
+            if (gender) {
+                this.detectedGenders[lang] = gender;
+                found.push(`${lang} ${gender}`);
+            } else {
+                unknown.push(lang);
+            }
+        }
+        this.log.info(
+            `Voice gender from the voices: ${found.join(', ') || 'none'}${unknown.length ? ` — not known for ${unknown.join(', ')}, the column "Voice gender" of the table "Voice per answer language" can tell it` : ''}.`,
+        );
+    }
+
+    /**
+     * Gender of the voice that speaks `lang`, '' when not set. The fixed Russian answers are female without one
+     * (as they always were).
+     */
+    private voiceGender(lang: string): VoiceGender | '' {
+        return this.voiceGenders()[baseLanguage(lang)] || '';
+    }
+
+    /** The female form of a fixed answer, or the male one for a male voice of `lang`. */
+    private bySelf(lang: string, female: string, male: string): string {
+        return this.voiceGender(lang) === 'male' ? male : female;
+    }
+
+    /**
+     * System-prompt instruction to speak of itself in the gender of the voice (a female voice said «я сделал»). It
+     * comes from the configuration and changes only with it, so the prompt cache holds.
+     */
+    private genderHint(): string {
+        return voiceGenderHint(this.voiceGenders(), String(this.config.voiceLanguage || this.language || 'en'));
+    }
+
+    /**
      * Length instruction for a request that came in by voice: the answer is cut at `ttsMaxChars` before it is
      * spoken, so the model is asked to stay within it. Empty for text requests (chat, Telegram, scripts) and
      * when the limit is off.
@@ -4736,7 +4829,9 @@ class Assistant extends Adapter {
             this.requestOrigin.getStore()?.listenLanguage || String(this.config.voiceLanguage || this.language || 'en'),
         );
         if (lang === 'ru') {
-            return 'Ты дружелюбный собеседник. Тебя можно спросить о чём угодно: природа, животные, история, наука, кулинария, техника, быт. Отвечай из своих знаний. Ответы читаются вслух: только сплошной текст, без Markdown, без списков и эмодзи, коротко и понятно. В этом разговоре ты не управляешь умным домом и не смотришь устройства; кто хочет что-то включить или узнать, что происходит дома, пусть скажет слово активации для дома. Если ты не уверен в факте, так и скажи.';
+            // addressed in the gender of the Russian voice: «ты не уверен» made a female voice speak as a man
+            const female = this.voiceGender('ru') === 'female';
+            return `${female ? 'Ты дружелюбная собеседница' : 'Ты дружелюбный собеседник'}. Тебя можно спросить о чём угодно: природа, животные, история, наука, кулинария, техника, быт. Отвечай из своих знаний. Ответы читаются вслух: только сплошной текст, без Markdown, без списков и эмодзи, коротко и понятно. В этом разговоре ты не управляешь умным домом и не смотришь устройства; кто хочет что-то включить или узнать, что происходит дома, пусть скажет слово активации для дома. Если ты не ${female ? 'уверена' : 'уверен'} в факте, так и скажи.`;
         }
         if (lang === 'de') {
             return 'Du bist ein freundlicher Gesprächspartner. Man kann dich über alles fragen: Natur, Tiere, Geschichte, Wissenschaft, Kochen, Technik, Alltag. Antworte aus deinem Wissen. Deine Antworten werden vorgelesen: reiner Fließtext, kein Markdown, keine Aufzählungen, keine Emojis, kurz und verständlich. In diesem Gespräch steuerst du kein Smart Home und schaust keine Geräte nach; wer etwas schalten oder wissen will, was im Haus los ist, soll das Wake-Word für das Haus sagen. Bist du dir bei einer Tatsache nicht sicher, sag das.';
@@ -5259,7 +5354,8 @@ class Assistant extends Adapter {
         const followUp = this.config.voiceEnabled ? this.followUpHint() : '';
         const done = freeTalk ? '' : this.doneHint();
         const style = freeTalk ? this.freeTalkPrompt() : this.config.systemPrompt || '';
-        const parts = [style, this.languageHint(), followUp, done, mem, ctx].filter(Boolean);
+        const gender = this.genderHint();
+        const parts = [style, this.languageHint(), gender, followUp, done, mem, ctx].filter(Boolean);
         const sys = parts.length ? parts.join('\n\n') : undefined;
         this.log.info(
             `Cloud LLM [${this.agent.model || 'auto'}] (source='${source}', context=${history.length} turn(s)${mem ? ', memory' : ''}${weather ? ', weather' : ''}${this.presence?.configured ? ', presence' : ''}) — ${freeTalk ? 'free question, no tools…' : 'running tool loop…'}`,
@@ -5294,6 +5390,7 @@ class Assistant extends Adapter {
             data: {
                 systemPrompt: style,
                 freeTalk: freeTalk || undefined,
+                genderHint: gender || undefined,
                 followUpHint: followUp || undefined,
                 doneHint: done || undefined,
                 lengthHint: lengthHint || undefined,
@@ -5346,13 +5443,14 @@ class Assistant extends Adapter {
         // first to go when the instructions get too long — pi-agent can still search.
         const { text: instructions, dropped } = freeTalk
             ? composeInstructions(
-                  [this.freeTalkPrompt(), this.languageHint(), followUp, this.spokenLengthHint()],
+                  [this.freeTalkPrompt(), this.languageHint(), this.genderHint(), followUp, this.spokenLengthHint()],
                   [this.buildMemoryContext()],
               )
             : composeInstructions(
                   [
                       this.config.systemPrompt || '',
                       this.languageHint(),
+                      this.genderHint(),
                       followUp,
                       this.doneHint(),
                       this.spokenLengthHint(),
@@ -5478,7 +5576,7 @@ class Assistant extends Adapter {
     private localOnlyFallback(): string {
         const lang = this.answerLanguage();
         if (lang === 'ru') {
-            return 'Извини, этого я не поняла. Без облачной языковой модели я понимаю только простые команды для устройств, таймеры и будильники.';
+            return `Извини, этого я не ${this.bySelf('ru', 'поняла', 'понял')}. Без облачной языковой модели я понимаю только простые команды для устройств, таймеры и будильники.`;
         }
         if (lang === 'de') {
             return 'Das habe ich leider nicht verstanden. Ohne Cloud-Sprachmodell verstehe ich nur einfache Gerätebefehle, Timer und Wecker.';
@@ -6568,8 +6666,8 @@ class Assistant extends Adapter {
                 }
                 return lang === 'ru'
                     ? delta > 0
-                        ? 'Сделала громче.'
-                        : 'Сделала тише.'
+                        ? `${this.bySelf('ru', 'Сделала', 'Сделал')} громче.`
+                        : `${this.bySelf('ru', 'Сделала', 'Сделал')} тише.`
                     : lang === 'de'
                       ? delta > 0
                           ? 'Etwas lauter.'
@@ -8139,7 +8237,7 @@ class Assistant extends Adapter {
                 return {
                     ok: false,
                     player: player.name,
-                    text: youtubeReply(lang, 'notFound', { kind: searchKind, query }),
+                    text: youtubeReply(lang, 'notFound', { kind: searchKind, query, gender: this.voiceGender(lang) }),
                 };
             }
         }
@@ -8477,6 +8575,7 @@ class Assistant extends Adapter {
         const res = await playMusic(req, player, {
             ask: (command, message) => this.askMusicOf(player, command, message),
             language: lang,
+            gender: this.voiceGender(lang),
             sayPlayer: this.musicPlayers.length > 1,
         });
         const what = `${req.kind} "${req.query}"${req.artist ? ` by "${req.artist}"` : ''}`;
@@ -8769,7 +8868,11 @@ class Assistant extends Adapter {
         this.log.info(
             `Picture of "${camera.name}" (${camera.instance}) sent through ${target.cmd.instance}${target.recipient ? ` to "${target.recipient}"` : ''}.`,
         );
-        return quickReply(lang, 'pictureSent', { name: target.name, what: camera.name });
+        return quickReply(lang, 'pictureSent', {
+            name: target.name,
+            what: camera.name,
+            gender: this.voiceGender(lang),
+        });
     }
 
     /** "Schick mir ein Bild der Haustür": `camera.snapshot` of the camera, `message.send` with the picture. */

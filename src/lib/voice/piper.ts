@@ -10,6 +10,7 @@ import * as path from 'node:path';
 import { spawn } from 'node:child_process';
 import { downloadFile, extractArchive, type VoiceLogger } from './download';
 import type { TtsEngine, TtsResult } from './tts';
+import { knownVoiceGender, type VoiceGender } from './voiceGender';
 
 const PIPER_RELEASE = 'https://github.com/rhasspy/piper/releases/download/2023.11.14-2';
 
@@ -69,6 +70,10 @@ export class PiperTts implements TtsEngine {
         private readonly voice: string,
         private readonly log: VoiceLogger,
     ) {}
+
+    voiceGender(lang: string): Promise<VoiceGender | ''> {
+        return Promise.resolve(knownVoiceGender('piper', this.voiceFor(lang)));
+    }
 
     /** Download + unpack the binary once; concurrent calls share one init. */
     private ensure(): Promise<void> {

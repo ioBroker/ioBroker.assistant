@@ -16,6 +16,8 @@
  * ({@link pickDevice}).
  */
 
+import type { VoiceGender } from './voice/speechLanguage';
+
 /** What to search for. `video` is also the kind of a plain "play X on YouTube". */
 export type YouTubeKind = 'channel' | 'video' | 'playlist';
 
@@ -642,7 +644,16 @@ function describeNone(lang: string, kind: YouTubeKind): string {
 export function youtubeReply(
     lang: string,
     key: YouTubeReplyKey,
-    v: { kind?: YouTubeKind; title?: string; query?: string; player?: string; names?: string; instance?: string } = {},
+    v: {
+        kind?: YouTubeKind;
+        title?: string;
+        query?: string;
+        player?: string;
+        names?: string;
+        instance?: string;
+        /** Gender of the voice: «не нашла» or «не нашёл» ('' = female) */
+        gender?: VoiceGender | '';
+    } = {},
 ): string {
     const kind = v.kind || 'video';
     const what = describeWhat(lang, kind, v.title || v.query || '');
@@ -676,7 +687,7 @@ export function youtubeReply(
             case 'poweringOn':
                 return `Включаю ${player}, потом запущу ${what}.`;
             case 'notFound':
-                return `На YouTube не нашла ${describeNone(lang, kind)} «${v.query}».`;
+                return `На YouTube не ${v.gender === 'male' ? 'нашёл' : 'нашла'} ${describeNone(lang, kind)} «${v.query}».`;
             case 'searchFailed':
                 return 'Поиск YouTube сейчас недоступен.';
             case 'noConfirm':

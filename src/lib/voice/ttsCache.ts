@@ -19,6 +19,7 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { TtsEngine, TtsResult } from './tts';
+import type { VoiceGender } from './voiceGender';
 import type { VoiceLogger } from './download';
 
 /** Hard limit for a spoken text. Hannah's 400 characters ≈ 25 seconds of speech. */
@@ -176,6 +177,10 @@ export class CachedTts implements TtsEngine {
 
     prepare(lang: string): Promise<void> {
         return this.engine.prepare ? this.engine.prepare(lang) : Promise.resolve();
+    }
+
+    voiceGender(lang: string): Promise<VoiceGender | ''> {
+        return this.engine.voiceGender ? this.engine.voiceGender(lang) : Promise.resolve('');
     }
 
     async synthesize(text: string, lang: string): Promise<TtsResult> {

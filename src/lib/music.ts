@@ -10,6 +10,7 @@
  * chosen like the YouTube players: the named one, else the one in the room of the request, else the first row.
  */
 import { findPlayer, fold, sameWord, similarName } from './youtube';
+import type { VoiceGender } from './voice/speechLanguage';
 
 export { findPlayer as findMusicPlayer };
 
@@ -834,6 +835,8 @@ export interface MusicDeps {
     ask(command: string, message: Record<string, unknown>): Promise<unknown>;
     /** Language of the reply */
     language: string;
+    /** Gender of the voice of that language: «не нашла» or «не нашёл» ('' = female) */
+    gender?: VoiceGender | '';
     /** Name the player in the reply (more than one is configured) */
     sayPlayer: boolean;
 }
@@ -902,7 +905,12 @@ export async function playMusic(req: MusicRequest, player: MusicPlayer, deps: Mu
             ok: false,
             player: player.name,
             reason: 'NOT_FOUND',
-            text: musicReply(lang, 'notFound', { kind: req.kind, query: req.query, artist: req.artist }),
+            text: musicReply(lang, 'notFound', {
+                kind: req.kind,
+                query: req.query,
+                artist: req.artist,
+                gender: deps.gender,
+            }),
         };
     }
     let answer: Record<string, any>;
@@ -1002,6 +1010,8 @@ export interface MusicReplyValues {
     device?: string;
     /** The known players */
     names?: string;
+    /** Gender of the voice: «не нашла» or «не нашёл» ('' = female) */
+    gender?: VoiceGender | '';
 }
 
 /** "Queen", "Queen und David Bowie", "Queen, David Bowie und …" */
@@ -1140,7 +1150,7 @@ export function musicReply(lang: string, key: MusicReplyKey, v: MusicReplyValues
             case 'playing':
                 return `Включаю ${what}${v.player ? ` — ${v.player}` : ''}.`;
             case 'notFound':
-                return `На Spotify не нашла ${missing}.`;
+                return `На Spotify не ${v.gender === 'male' ? 'нашёл' : 'нашла'} ${missing}.`;
             case 'failed':
                 return 'Со Spotify сейчас не получилось.';
             case 'adapterDown':

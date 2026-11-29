@@ -19,6 +19,24 @@ Langfristig sollen auch TTS/STT-Engines, Satelliten-Audio und Wake-Word hier hin
 Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`).
 
 **Fertig:**
+- **Geschlecht der Stimme pro Sprache** (Nutzerwunsch 2026-11-29: weibliche Stimme sagte „сделал“; nicht committet,
+  nicht live). Spalte `gender` (`female`/`male`/'') in `ttsVoices`; `speechLanguage.ts` `parseVoiceGenders` (eine Zeile
+  nur mit Sprache + Geschlecht zählt = Stimme oben, `parseVoiceTable` bleibt unverändert → kein eigener Engine-Eintrag),
+  `voiceGenderHint(genders, promptLang)` (de/en/ru, Sprachname per `Intl.DisplayNames`, Beispiel aus `SELF_FORMS`
+  ru/uk/be/pl/cs/fr/es/it/pt/el). `main.ts`: `genderHint()` (nur bei `voiceEnabled`) im System-Prompt der Cloud und in
+  den pi-agent-Instruktionen (auch freie Fragen; Konfig → Cache bleibt), ru-`freeTalkPrompt` spricht das Modell im
+  Geschlecht an („собеседница“, „не уверена“); feste ru-Antworten per `bySelf`/`gender`-Wert (`нашла/нашёл` in
+  music/youtube, `Отправила/Отправил` quick, `разобрала`, `поняла`, `Сделала громче`) — ohne Angabe weiblich wie bisher.
+  Lokales LLM und smart-t2c-Antworten bleiben unberührt. Tests: `speechLanguage.test.js` + die Reply-Tests.
+  **Automatisch** (leere Spalte, Nutzerwunsch 2026-11-29): `TtsEngine.voiceGender?(lang)` — Azure per `getVoicesAsync`
+  (`VoiceInfo.gender`, nur für die eingestellte Stimme, die die Sprache spricht; Azures eigene Stimme = ''), Polly per
+  `DescribeVoices` (alle Seiten, einmal; ohne Liste die Standardstimmen, alle weiblich), OpenAI/Piper/OpenRouter per
+  `voiceGender.ts` `knownVoiceGender` (Tabellen OpenAI, Gemini = Chirp 3 HD, ElevenLabs premade, HeyGen, Piper-Sprecher;
+  Konvention im Namen: Kokoro `af_`/`am_`, Wörter female/male/woman/man/lady/girl …). Schichten reichen es durch
+  (LanguageTts, VoicePerLanguage = Zeile der Sprache, FallbackTts = nur die primäre, CachedTts). `main.detectVoiceGenders()`
+  einmal im Hintergrund in `onReady` (voiceEnabled): Sprache, Tabellen- und Wake-Word-Sprachen, je 15 s, Spalte gewinnt,
+  Info-Log „Voice gender from the voices: …“. OpenRouter liefert in `supported_voices` nur Namen (geprüft 2026-11-29).
+  Nicht gegen echtes Azure/Polly gelaufen (Fake-Client im Test). Test: `voiceGender.test.js`.
 - **Wake-Word für freie Fragen** (Nutzerwunsch 2026-11-25: „Alisa steuert das Haus, HeyBro kann man über alles fragen:
   wie alt können Katzen werden“; nicht committet, live auf vitanova seit 2026-11-25: „Hey Bro“ → de + `chat`,
   „Alisa“ → ru, noch nicht gesprochen). Tabelle `wakeWordLanguages` hat Spalte `purpose`

@@ -13,6 +13,9 @@
  * table "voice per language" for it.
  */
 import type { TtsEngine, TtsResult } from './tts';
+import type { VoiceGender } from './voiceGender';
+
+export type { VoiceGender };
 
 type Script = 'latin' | 'cyrillic' | 'greek' | 'cjk' | 'hangul' | 'arabic' | 'hebrew';
 
@@ -361,6 +364,88 @@ export function parseVoiceTable(rows: unknown): Record<string, LanguageVoice> {
     return table;
 }
 
+/** The gender in a table cell, '' for none. */
+export function cellGender(value: unknown): VoiceGender | '' {
+    const gender = typeof value === 'string' ? value.trim().toLowerCase() : '';
+    return gender === 'female' || gender === 'male' ? gender : '';
+}
+
+/**
+ * Parse the column "gender" of the table "voice per language" into ISO code → gender. A row needs no voice for it:
+ * language and gender alone tell the gender of the voice set above for that language.
+ */
+export function parseVoiceGenders(rows: unknown): Record<string, VoiceGender> {
+    const genders: Record<string, VoiceGender> = {};
+    if (!Array.isArray(rows)) {
+        return genders;
+    }
+    for (const row of rows as { language?: unknown; gender?: unknown }[]) {
+        const lang = cellLanguage(row?.language);
+        const gender = cellGender(row?.gender);
+        if (lang && gender) {
+            genders[lang] = gender;
+        }
+    }
+    return genders;
+}
+
+/** How one speaks of oneself per gender, as an example for the model. */
+const SELF_FORMS: Record<string, Record<VoiceGender, string>> = {
+    ru: { female: 'я сделала', male: 'я сделал' },
+    uk: { female: 'я зробила', male: 'я зробив' },
+    be: { female: 'я зрабіла', male: 'я зрабіў' },
+    pl: { female: 'zrobiłam', male: 'zrobiłem' },
+    cs: { female: 'udělala jsem', male: 'udělal jsem' },
+    fr: { female: 'je suis prête', male: 'je suis prêt' },
+    es: { female: 'estoy lista', male: 'estoy listo' },
+    it: { female: 'sono pronta', male: 'sono pronto' },
+    pt: { female: 'obrigada', male: 'obrigado' },
+    el: { female: 'είμαι έτοιμη', male: 'είμαι έτοιμος' },
+};
+
+/** Name of a language in the language of the prompt ('Russisch', 'русский'), the code when Node.js has no name. */
+function languageName(code: string, inLanguage: string): string {
+    try {
+        return new Intl.DisplayNames([inLanguage], { type: 'language' }).of(code) || code;
+    } catch {
+        return code;
+    }
+}
+
+/**
+ * Instruction for the cloud model (system prompt): the gender of the voice per answer language, so that it speaks of
+ * itself in that form. Empty without genders. In the prompt language (de/en/ru), like the other hints.
+ *
+ * @param genders ISO code → gender of the voice ({@link parseVoiceGenders})
+ * @param promptLanguage language of the instructions
+ */
+export function voiceGenderHint(genders: Record<string, VoiceGender>, promptLanguage: string): string {
+    const lang = baseLanguage(promptLanguage) === 'ru' ? 'ru' : baseLanguage(promptLanguage) === 'de' ? 'de' : 'en';
+    const words: Record<'de' | 'en' | 'ru', Record<VoiceGender, string>> = {
+        de: { female: 'weiblich', male: 'männlich' },
+        en: { female: 'female', male: 'male' },
+        ru: { female: 'женский', male: 'мужской' },
+    };
+    const not = { de: 'nicht', en: 'not', ru: 'а не' }[lang];
+    const items = Object.entries(genders).map(([code, gender]) => {
+        const forms = SELF_FORMS[code];
+        const other: VoiceGender = gender === 'female' ? 'male' : 'female';
+        const example = forms ? ` («${forms[gender]}», ${not} «${forms[other]}»)` : '';
+        return `${languageName(code, lang)} – ${words[lang][gender]}${example}`;
+    });
+    if (!items.length) {
+        return '';
+    }
+    const list = items.join(', ');
+    if (lang === 'ru') {
+        return `Пол твоего голоса по языку ответа: ${list}. Говоря о себе на этом языке, используй грамматический род этого голоса, и в текстовых ответах тоже.`;
+    }
+    if (lang === 'de') {
+        return `Geschlecht deiner Stimme je Antwortsprache: ${list}. Wenn du in dieser Sprache von dir selbst sprichst, nimm das grammatische Geschlecht dieser Stimme, auch in Textantworten.`;
+    }
+    return `The gender of your voice per answer language: ${list}. When you speak of yourself in that language, use the grammatical gender of that voice, in text answers too.`;
+}
+
 /** Log of the TTS layer. */
 interface Logger {
     debug(msg: string): void;
@@ -404,6 +489,10 @@ export class LanguageTts implements TtsEngine {
     warm(phrases: string[], lang: string): Promise<number> {
         return this.inner.warm ? this.inner.warm(phrases, lang) : Promise.resolve(0);
     }
+
+    voiceGender(lang: string): Promise<VoiceGender | ''> {
+        return this.inner.voiceGender ? this.inner.voiceGender(lang) : Promise.resolve('');
+    }
 }
 
 /**
@@ -441,5 +530,9 @@ export class VoicePerLanguage implements TtsEngine {
 
     warm(phrases: string[], lang: string): Promise<number> {
         return this.engineFor(lang).warm?.(phrases, lang) ?? Promise.resolve(0);
+    }
+
+    voiceGender(lang: string): Promise<VoiceGender | ''> {
+        return this.engineFor(lang).voiceGender?.(lang) ?? Promise.resolve('');
     }
 }
