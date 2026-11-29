@@ -1,4 +1,11 @@
 # Older changes
+## 1.14.0 (2026-11-23)
+* (@GermanBluefox) Commands of other adapters by the shared catalog (`HELP.md`): the assistant asks the `help` of every instance and understands "call Anna" (`phone.call`), "send me a picture of the front door" (`camera.snapshot` → `message.send`), "show the driveway on the TV" (`screen.show`: camera, view, text), also in German and Russian, and plays music on the players of other adapters (`media.getPlayers`/`search`/`play`); message `getStandards`
+* (@GermanBluefox) The cloud tier (LLM or pi-agent) gets "answer in <language>" after a question whose language is clear (its letters, the wake word or its words): pi-agent answered a Russian question in German after German turns
+* (@GermanBluefox) Music and YouTube on the players of their tables are understood also with the rule-based commands switched off (pi-agent has no tools for them)
+* (@GermanBluefox) Music without a named player plays on the device that was spoken to (new column "Satellite" in the table, now "Music players", which also takes players of other adapters); "play the Piano Guys" works without a kind word and plays only something named like it
+* (@GermanBluefox) 3D plan: "show the lower deck", "show the galley", "show the whole house" (also in German and Russian) make every open 3D view of home3d fly there (writes `home3d.N.show`); only names the plan knows (`home3d.N.places`) are taken, everything else goes on as before
+
 ## 1.13.0 (2026-11-20)
 * (@GermanBluefox) Music from Spotify: "play Bohemian Rhapsody by Queen", "play the album … in the kitchen", "play my playlist …" (also in German and Russian) find the song, album, artist or playlist and play it on a Spotify Connect device (table "Spotify players" on the Services tab, needs spotify-premium 3.3.0 or newer); LLM tools `play_music` and `music_player`, message `playMusic`
 * (@GermanBluefox) Music clips on the TV: "play the clip Bohemian Rhapsody by Queen", "play the music video … by …" (also in German and Russian) search the clip on YouTube and play it on the YouTube player; so does a song for a TV
