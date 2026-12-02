@@ -335,7 +335,9 @@ export default class SatellitesComponent extends ConfigGeneric<ConfigGenericProp
         const ids = Object.keys(this.state.sats).sort();
 
         return (
-            <Box sx={{ width: '100%' }}>
+            // Room on the right for Admin's floating assistant button, which otherwise covers the
+            // settings/remove button of the satellite in the bottom row.
+            <Box sx={{ width: '100%', pr: 8, boxSizing: 'border-box' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
                     <Typography variant="h6">{I18n.t('custom_assistant_Satellites')}</Typography>
                     {ids.length
