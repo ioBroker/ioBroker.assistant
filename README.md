@@ -237,7 +237,7 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 1.16.2 (2026-12-02)
 * (@GermanBluefox) Tab "Satellites": room on the right, so that the floating assistant button of Admin no longer covers the settings button of the last satellite
 
 ### 1.16.1 (2026-11-29)
@@ -255,9 +255,6 @@ train it twice.
 
 ### 1.15.1 (2026-11-26)
 * Added detection of volume commands
-
-### 1.15.0 (2026-11-26)
-* (@GermanBluefox) A wake word for free questions: the table of the wake words has a purpose, and with "Free questions only" a wake word ("Hey Bro, how old can cats get?") skips the commands of the house and asks the cloud tier without device list and tools, in a conversation of its own; its follow-ups and dialog mode keep it. Instructions of its own: `freeTalkPrompt`
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
