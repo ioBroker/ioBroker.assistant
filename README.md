@@ -237,6 +237,9 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) ESPHome satellites with an encrypted API (Noise, `api: encryption: key:`, e.g. TECHO5 on an Echo Dot 2) can connect: new column "Encryption key" in the ESPHome device table (#54)
+
 ### 1.16.3 (2026-12-02)
 * (@GermanBluefox) MCP tools (`@iobroker/mcp-server` 1.10.4): searching the adapter repository and the list of adapter updates work with js-controller 8, which keeps the content of the adapter repositories as files; before they found no adapter there
 

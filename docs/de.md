@@ -613,12 +613,31 @@ Auf dem Gerät muss nichts installiert oder geflasht werden, und ESPHome-Werkzeu
 1. Im Reiter **Satelliten** die Option **Auch ESPHome-Sprachsatelliten ansteuern** aktivieren.
 2. Pro Gerät eine Zeile anlegen: **Adresse** (z. B. `192.168.1.195`), **Port** (leer = 6053), **Raum** und
    ein **Passwort** nur dann, wenn am Gerät wirklich eins gesetzt ist.
+   Nutzt das Gerät die verschlüsselte API, zusätzlich seinen **Verschlüsselungsschlüssel** — siehe unten.
 3. Speichern. Der Adapter verbindet sich, loggt Gerätename und aktives Wake-Word, und der Satellit
    erscheint wie jeder andere unter `assistant.0.satellites.*`.
 
 Wake-Word, Echo-Unterdrückung und Wiedergabe bleiben auf dem Gerät; der Adapter macht Spracherkennung,
 Antwort und Sprachausgabe. Durchsagen (`tts.text`, `satellites.<id>.tts`, Timer, Wecker) erreichen diese
 Geräte ebenfalls.
+
+**Verschlüsselte Geräte.** Ein ESPHome-Gerät mit eingeschalteter Verschlüsselung (Noise-Protokoll von
+ESPHome) lässt den Adapter ohne Schlüssel nicht herein; im Log steht dann *device uses the encrypted (noise)
+ESPHome API*. Der Schlüssel ist die 44 Zeichen lange Base64-Zeichenkette aus der Konfiguration des Geräts:
+
+```yaml
+api:
+  encryption:
+    key: "…44 Zeichen…"
+```
+
+Bei einem selbst gebauten Gerät steht er in diesem YAML (oder im ESPHome-Dashboard unter *Show API key* des
+Geräts). Fertige Firmware wie TECHO5 auf einem umgebauten Echo Dot zeigt ihn in ihrer eigenen Einrichtung
+bzw. Dokumentation. Ihn in die Spalte **Verschlüsselungsschlüssel** der Gerätezeile kopieren. Mit Schlüssel
+braucht es kein API-Passwort — ESPHome nimmt eins nur ohne Verschlüsselung an. Ein falscher Schlüssel steht
+einmal als Warnung im Log (*the device rejected the encryption key*); der Adapter versucht es weiter,
+Schlüssel korrigieren und speichern genügt. Für Geräte ohne Verschlüsselung die Spalte leer lassen. Wie die
+anderen Spalten der Tabelle wird der Schlüssel unverschlüsselt in der Instanzkonfiguration gespeichert.
 
 Zwei Dinge laufen hier anders:
 

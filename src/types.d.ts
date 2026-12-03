@@ -197,7 +197,14 @@ export interface AdapterConfig {
      * The satellites to connect to. `port` empty → 6053, `password` only if the device has one set, `speechLevel`
      * = lowest RMS that counts as speech (empty → 250; lower for quiet microphones such as a phone).
      */
-    esphomeDevices: { ip: string; port?: number; password?: string; room?: string; speechLevel?: number }[];
+    esphomeDevices: {
+        ip: string;
+        port?: number;
+        password?: string;
+        encryptionKey?: string;
+        room?: string;
+        speechLevel?: number;
+    }[];
     /**
      * Per wake word of the ESPHome satellites (`lib/voice/wakeWordLanguage.ts`): the language of speech recognition ('' =
      * the voice language) and the purpose ('' = house and questions, `chat` = free questions only).

@@ -593,12 +593,31 @@ native API" is simply the protocol the stock firmware already speaks.
 1. Enable **Also drive ESPHome voice satellites** on the Satellites tab.
 2. Add one row per device: **address** (e.g. `192.168.1.195`), **port** (empty = 6053), **room**, and a
    **password** only if the device really has an API password set.
+   If the device uses the encrypted API, also enter its **encryption key** — see below.
 3. Save. The adapter connects, logs the device name and its active wake word, and the satellite shows up
    under `assistant.0.satellites.*` like any other.
 
 Wake word, echo cancellation and playback stay on the device; the adapter does speech recognition, the
 answer and speech synthesis. Announcements (`tts.text`, `satellites.<id>.tts`, timers, alarms) reach
 these devices too.
+
+**Encrypted devices.** An ESPHome device with encryption switched on (ESPHome's Noise protocol) is
+refused without its key; the log then says *device uses the encrypted (noise) ESPHome API*. The key is the
+44-character base64 string of the device's configuration:
+
+```yaml
+api:
+  encryption:
+    key: "…44 characters…"
+```
+
+For a self-built device it is in that YAML (or in the ESPHome dashboard under the device's *Show API
+key*). Ready-made firmware such as TECHO5 on a converted Echo Dot shows it in its own setup or documentation.
+Copy it into the column **Encryption key** of the device's row. With a key the API password is not needed —
+ESPHome accepts one only without encryption. A wrong key is logged once as a warning (*the device rejected
+the encryption key*); the adapter keeps trying, so correcting the key and saving is enough. Leave the column
+empty for devices without encryption. Like the other columns of the table, the key is stored unencrypted in
+the instance configuration.
 
 Two things work differently here:
 

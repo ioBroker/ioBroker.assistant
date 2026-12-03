@@ -10,10 +10,11 @@
  * The registry here is derived from the `api.proto` the package ships, which covers every message the
  * device can send, and unknown ids are skipped by their declared length.
  *
- * The device speaks plain text (no noise encryption) — confirmed in the firmware's
- * `linux-voice-assistant-cpp` README ("ESPHome native API server (TCP 6053, plain-text framing,
- * protobuf)") — so the encrypted variant is deliberately not implemented; `decode` reports it clearly
- * if a device ever shows up with encryption switched on.
+ * Most satellites speak plain text — e.g. the firmware's `linux-voice-assistant-cpp` README ("ESPHome
+ * native API server (TCP 6053, plain-text framing, protobuf)"). Devices with an `api: encryption: key:`
+ * use the Noise transport in `esphomeNoise.ts`, which shares the message registry below
+ * ({@link messageIdOf}/{@link decodeMessage}); `decode` points to the missing key if such a device is
+ * configured without one.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -283,12 +284,18 @@ function readVarint(buf: Buffer, offset: number): { value: number; offset: numbe
 
 // ── framing ─────────────────────────────────────────────────────────────────────────────────────────
 
-/** Serialise one protobuf message into a complete frame. */
-export function encode(message: PbMessage): Buffer {
+/** Wire id of a message instance; throws for a class the registry doesn't know. */
+export function messageIdOf(message: PbMessage): number {
     const id = idByCtor.get((message as object).constructor);
     if (id === undefined) {
         throw new Error('message class is not registered in the ESPHome id table');
     }
+    return id;
+}
+
+/** Serialise one protobuf message into a complete frame. */
+export function encode(message: PbMessage): Buffer {
+    const id = messageIdOf(message);
     const payload = Buffer.from(message.serializeBinary());
     return Buffer.concat([Buffer.from([0, ...encodeVarint(payload.length), ...encodeVarint(id)]), payload]);
 }
@@ -303,6 +310,22 @@ export interface DecodedFrame {
     error: Error | null;
 }
 
+/** Deserialise the payload of one message by its wire id (unknown id → `name`/`message` null). */
+export function decodeMessage(id: number, payload: Uint8Array): DecodedFrame {
+    const name = idToName.get(id) ?? null;
+    const ctor = classById.get(id);
+    let message: unknown = null;
+    let error: Error | null = null;
+    if (ctor) {
+        try {
+            message = ctor.deserializeBinary(payload);
+        } catch (e) {
+            error = e as Error;
+        }
+    }
+    return { id, name, message, error };
+}
+
 /**
  * Pull every complete frame out of `buffer`. Returns the frames plus the unconsumed tail; the input is
  * never mutated, so the caller just keeps assigning `rest` back to its receive buffer.
@@ -315,7 +338,7 @@ export function decode(buffer: Buffer): { frames: DecodedFrame[]; rest: Buffer }
         if (buffer[offset] !== 0) {
             throw new Error(
                 buffer[offset] === 1
-                    ? 'device uses the encrypted (noise) ESPHome API — only plain text is supported'
+                    ? 'device uses the encrypted (noise) ESPHome API; enter its encryption key in the ESPHome device table'
                     : `bad frame preamble 0x${buffer[offset].toString(16)}`,
             );
         }
@@ -332,19 +355,7 @@ export function decode(buffer: Buffer): { frames: DecodedFrame[]; rest: Buffer }
             break; // frame not fully received yet
         }
 
-        const payload = buffer.subarray(id.offset, end);
-        const name = idToName.get(id.value) ?? null;
-        const ctor = classById.get(id.value);
-        let message: unknown = null;
-        let error: Error | null = null;
-        if (ctor) {
-            try {
-                message = ctor.deserializeBinary(payload);
-            } catch (e) {
-                error = e as Error;
-            }
-        }
-        frames.push({ id: id.value, name, message, error });
+        frames.push(decodeMessage(id.value, buffer.subarray(id.offset, end)));
         offset = end;
     }
 

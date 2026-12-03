@@ -5,6 +5,7 @@
   "A trigger watches states or the clock and then speaks, writes a state, or asks you a question and acts on your answer. Switch single triggers off at runtime with triggers.items.<id>.enabled, test one with its fire button, and all of them with triggers.enabled.": "触发器监视状态或时钟，然后播报、写入状态，或向你提问并根据你的回答执行操作。运行时可通过 triggers.items.<id>.enabled 关闭单个触发器，用其 fire 按钮测试单个触发器，通过 triggers.enabled 控制全部触发器。",
   "API key": "API密钥",
   "API password (usually empty)": "API 密码（通常为空）",
+  "Encryption key (empty = none)": "加密密钥（为空 = 无）",
   "API-key credential": "API密钥凭证",
   "AWS Polly": "AWS Polly",
   "AWS Polly voice (optional)": "AWS Polly语音（可选）",
