@@ -303,5 +303,20 @@
     "custom_assistant_Follow-up questions in a conversation go straight to the cloud.": "对话中的追问会直接交给云端。",
     "custom_assistant_What no step understands gets a fixed sentence.": "任何步骤都无法理解的请求会得到一句固定回复。",
     "custom_assistant_Music": "音乐",
-    "custom_assistant_Adapter command": "适配器命令"
+    "custom_assistant_Adapter command": "适配器命令",
+    "custom_assistant_Add": "添加",
+    "custom_assistant_Add it and enter its encryption key in the table": "添加它并在表中输入其加密密钥",
+    "custom_assistant_Added": "额外",
+    "custom_assistant_Address": "地址",
+    "custom_assistant_Device": "设备",
+    "custom_assistant_Encrypted, key needed": "已加密，需要密钥",
+    "custom_assistant_Enter the room in the new row (and the key of an encrypted device), then save.": "在新行中输入房间（以及加密设备的密钥），然后保存。",
+    "custom_assistant_In the table": "表中",
+    "custom_assistant_No ESPHome device answered. The search reaches only devices in the same network segment (not in another VLAN, not from Docker without host network): enter the address by hand.": "ESPHome 设备没有应答。搜索仅到达同一网段中的设备（不在另一个 VLAN 中，不在没有主机网络的 Docker 中）：手动输入地址。",
+    "custom_assistant_No response": "没有回应",
+    "custom_assistant_No voice assistant": "没有语音助手",
+    "custom_assistant_Search the network for ESPHome satellites": "在网络中搜索 ESPHome 卫星",
+    "custom_assistant_Searching, about 5 seconds": "正在搜索，大约5秒",
+    "custom_assistant_Start the instance to search": "启动实例进行搜索",
+    "custom_assistant_Voice satellite": "语音卫星"
 }

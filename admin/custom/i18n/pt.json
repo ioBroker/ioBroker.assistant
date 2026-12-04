@@ -303,5 +303,20 @@
     "custom_assistant_Follow-up questions in a conversation go straight to the cloud.": "As perguntas de seguimento numa conversa vão diretamente para a nuvem.",
     "custom_assistant_What no step understands gets a fixed sentence.": "O que nenhum passo entende recebe uma frase fixa como resposta.",
     "custom_assistant_Music": "Música",
-    "custom_assistant_Adapter command": "Comando do adaptador"
+    "custom_assistant_Adapter command": "Comando do adaptador",
+    "custom_assistant_Add": "Adicionar",
+    "custom_assistant_Add it and enter its encryption key in the table": "Adicione-o e insira sua chave de criptografia na tabela",
+    "custom_assistant_Added": "Adicionado",
+    "custom_assistant_Address": "Endereço",
+    "custom_assistant_Device": "Dispositivo",
+    "custom_assistant_Encrypted, key needed": "Criptografado, chave necessária",
+    "custom_assistant_Enter the room in the new row (and the key of an encrypted device), then save.": "Digite a sala na nova linha (e a chave de um dispositivo criptografado) e salve.",
+    "custom_assistant_In the table": "Na mesa",
+    "custom_assistant_No ESPHome device answered. The search reaches only devices in the same network segment (not in another VLAN, not from Docker without host network): enter the address by hand.": "Nenhum dispositivo ESPHome atendeu. A busca atinge apenas dispositivos no mesmo segmento de rede (não em outra VLAN, nem no Docker sem rede host): insira o endereço manualmente.",
+    "custom_assistant_No response": "Sem resposta",
+    "custom_assistant_No voice assistant": "Sem assistente de voz",
+    "custom_assistant_Search the network for ESPHome satellites": "Pesquise na rede por satélites ESPHome",
+    "custom_assistant_Searching, about 5 seconds": "Pesquisando, cerca de 5 segundos",
+    "custom_assistant_Start the instance to search": "Inicie a instância para pesquisar",
+    "custom_assistant_Voice satellite": "Satélite de voz"
 }

@@ -303,5 +303,20 @@
     "custom_assistant_Follow-up questions in a conversation go straight to the cloud.": "Follow-up questions in a conversation go straight to the cloud.",
     "custom_assistant_What no step understands gets a fixed sentence.": "What no step understands gets a fixed sentence.",
     "custom_assistant_Music": "Music",
-    "custom_assistant_Adapter command": "Adapter command"
+    "custom_assistant_Adapter command": "Adapter command",
+    "custom_assistant_Added": "Added",
+    "custom_assistant_In the table": "In the table",
+    "custom_assistant_Voice satellite": "Voice satellite",
+    "custom_assistant_No voice assistant": "No voice assistant",
+    "custom_assistant_Add it and enter its encryption key in the table": "Add it and enter its encryption key in the table",
+    "custom_assistant_Encrypted, key needed": "Encrypted, key needed",
+    "custom_assistant_No response": "No response",
+    "custom_assistant_No ESPHome device answered. The search reaches only devices in the same network segment (not in another VLAN, not from Docker without host network): enter the address by hand.": "No ESPHome device answered. The search reaches only devices in the same network segment (not in another VLAN, not from Docker without host network): enter the address by hand.",
+    "custom_assistant_Device": "Device",
+    "custom_assistant_Address": "Address",
+    "custom_assistant_Add": "Add",
+    "custom_assistant_Search the network for ESPHome satellites": "Search the network for ESPHome satellites",
+    "custom_assistant_Start the instance to search": "Start the instance to search",
+    "custom_assistant_Searching, about 5 seconds": "Searching, about 5 seconds",
+    "custom_assistant_Enter the room in the new row (and the key of an encrypted device), then save.": "Enter the room in the new row (and the key of an encrypted device), then save."
 }

@@ -618,8 +618,27 @@ Auf dem Gerät muss nichts installiert oder geflasht werden, und ESPHome-Werkzeu
 2. Pro Gerät eine Zeile anlegen: **Adresse** (z. B. `192.168.1.195`), **Port** (leer = 6053), **Raum** und
    ein **Passwort** nur dann, wenn am Gerät wirklich eins gesetzt ist.
    Nutzt das Gerät die verschlüsselte API, zusätzlich seinen **Verschlüsselungsschlüssel** — siehe unten.
+   Oder der Adapter findet sie selbst: **Netzwerk nach ESPHome-Satelliten durchsuchen** (unter der Tabelle,
+   die Instanz muss laufen) — siehe *Satelliten finden*.
 3. Speichern. Der Adapter verbindet sich, loggt Gerätename und aktives Wake-Word, und der Satellit
    erscheint wie jeder andere unter `assistant.0.satellites.*`.
+
+**Satelliten finden.** Jedes ESPHome-Gerät meldet sich per mDNS im Netzwerk (`_esphomelib._tcp`), so findet
+es auch Home Assistant. Die Suche listet die Geräte, die innerhalb von etwa 5 Sekunden antworten, und fragt jedes,
+das noch nicht in der Tabelle steht, was es ist — eine kurze Verbindung, die nichts abonniert und einen anderen
+Client des Geräts nicht stört. Geräte mit *Sprachsatellit* bekommen einen Knopf **Hinzufügen**, der eine Zeile
+mit ihrer Adresse in die Tabelle legt; Raum eintragen, speichern. *Kein Sprachassistent* ist ein ESPHome-Gerät
+ohne (ein Lichtschalter, ein Display). *Verschlüsselt, Schlüssel nötig*: Das Gerät hat einen Schlüssel und lässt
+sich ohne ihn nicht fragen — hinzufügen und den Schlüssel in der Zeile eintragen. mDNS reicht nur durch das
+eigene Netzsegment: Ein Gerät in einem anderen VLAN (ohne mDNS-Weiterleitung) oder ein ioBroker in Docker ohne
+Host-Netzwerk findet nichts; dann die Adresse von Hand eintragen. Mit gesetzter **Bind-Adresse** sucht der
+Adapter nur auf dieser Schnittstelle.
+
+**Adressänderungen.** Mit **Adressänderungen folgen** (Standard: an) sucht der Adapter einen Satelliten, der
+offline bleibt, anhand seiner MAC-Adresse — 2 Minuten nach dem Start, danach alle 5 Minuten. Hat der Router ihm
+eine andere Adresse gegeben, bekommt seine Zeile die neue (im Log: *answers under … now (same MAC)*), und die
+Instanz startet neu. Das braucht eine Zeile mit IP-Adresse (ein Hostname folgt von selbst) und einen Satelliten,
+der mindestens einmal verbunden war — daher kommt die MAC.
 
 Wake-Word, Echo-Unterdrückung und Wiedergabe bleiben auf dem Gerät; der Adapter macht Spracherkennung,
 Antwort und Sprachausgabe. Durchsagen (`tts.text`, `satellites.<id>.tts`, Timer, Wecker) erreichen diese

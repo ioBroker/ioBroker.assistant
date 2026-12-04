@@ -24,6 +24,7 @@
     "@iobroker/adapter-core": "^3.4.3",
     "@iobroker/mcp-server": "^1.10.4",
     "microsoft-cognitiveservices-speech-sdk": "^1.53.0",
+    "multicast-dns": "^7.2.5",
     "openai": "^7.69.0"
   },
   "devDependencies": {
@@ -34,6 +35,7 @@
     "@iobroker/eslint-config": "^2.3.4",
     "@iobroker/testing": "^6.3.4",
     "@iobroker/web-components": "^0.8.0",
+    "@types/multicast-dns": "^7.2.4",
     "@types/node": "^22.20.7",
     "typescript": "~6.0.3"
   },

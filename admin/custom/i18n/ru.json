@@ -303,5 +303,20 @@
     "custom_assistant_Follow-up questions in a conversation go straight to the cloud.": "Уточняющие вопросы в идущем разговоре сразу уходят в облако.",
     "custom_assistant_What no step understands gets a fixed sentence.": "На то, что не понял ни один шаг, приходит готовая фраза.",
     "custom_assistant_Music": "Музыка",
-    "custom_assistant_Adapter command": "Команда адаптера"
+    "custom_assistant_Adapter command": "Команда адаптера",
+    "custom_assistant_Add": "Добавить",
+    "custom_assistant_Add it and enter its encryption key in the table": "Добавьте его и введите ключ шифрования в таблицу",
+    "custom_assistant_Added": "Добавлено",
+    "custom_assistant_Address": "Адрес",
+    "custom_assistant_Device": "Устройство",
+    "custom_assistant_Encrypted, key needed": "Зашифрован, нужен ключ",
+    "custom_assistant_Enter the room in the new row (and the key of an encrypted device), then save.": "Укажите комнату в новой строке (для зашифрованного устройства и ключ), затем сохраните.",
+    "custom_assistant_In the table": "В таблице",
+    "custom_assistant_No ESPHome device answered. The search reaches only devices in the same network segment (not in another VLAN, not from Docker without host network): enter the address by hand.": "Ни одно устройство ESPHome не ответило. Поиск находит только устройства в том же сегменте сети (не в другой VLAN, не из Docker без сети хоста): введите адрес вручную.",
+    "custom_assistant_No response": "Нет ответа",
+    "custom_assistant_No voice assistant": "Без голосового ассистента",
+    "custom_assistant_Search the network for ESPHome satellites": "Искать спутники ESPHome в сети",
+    "custom_assistant_Searching, about 5 seconds": "Поиск, около 5 секунд",
+    "custom_assistant_Start the instance to search": "Запустите экземпляр, чтобы искать",
+    "custom_assistant_Voice satellite": "Голосовой спутник"
 }

@@ -240,6 +240,7 @@ train it twice.
 ### **WORK IN PROGRESS**
 * (@GermanBluefox) ESPHome satellites with an encrypted API (Noise, `api: encryption: key:`, e.g. TECHO5 on an Echo Dot 2) can connect: new column "Encryption key" in the ESPHome device table (#54)
 * (@GermanBluefox) Piper: the voices come from the tag `v1.0.0` of rhasspy/piper-voices. On `main` German `thorsten` and four other default voices are now in the format of Piper 1.5, and the bundled Piper crashed on them ("Phonemes must be one codepoint"); such a stored voice is replaced at the next start (#55)
+* (@GermanBluefox) ESPHome satellites can be found in the network: a search button below the ESPHome device table lists the devices (mDNS), says which ones are voice satellites and adds them to the table. A satellite that stays offline is looked for by its MAC, and its row follows it to a new address ("Follow address changes", on by default)
 
 ### 1.16.3 (2026-12-02)
 * (@GermanBluefox) MCP tools (`@iobroker/mcp-server` 1.10.4): searching the adapter repository and the list of adapter updates work with js-controller 8, which keeps the content of the adapter repositories as files; before they found no adapter there

@@ -1,5 +1,6 @@
 import DeviceAclComponent from './DeviceAclComponent';
 import ChatComponent from './ChatComponent';
+import EsphomeDiscoveryComponent from './EsphomeDiscoveryComponent';
 import FlowComponent from './FlowComponent';
 import LocalLlmProgress from './LocalLlmProgress';
 import LocalModelsComponent from './LocalModelsComponent';
@@ -10,6 +11,7 @@ import VoiceRowTestComponent from './VoiceRowTestComponent';
 export default {
     DeviceAclComponent,
     ChatComponent,
+    EsphomeDiscoveryComponent,
     FlowComponent,
     LocalLlmProgress,
     LocalModelsComponent,
