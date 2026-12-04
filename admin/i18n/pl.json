@@ -5,6 +5,7 @@
   "A trigger watches states or the clock and then speaks, writes a state, or asks you a question and acts on your answer. Switch single triggers off at runtime with triggers.items.<id>.enabled, test one with its fire button, and all of them with triggers.enabled.": "Wyzwalacz obserwuje stany lub zegar, a następnie mówi, zapisuje stan albo zadaje ci pytanie i działa zgodnie z twoją odpowiedzią. Pojedyncze wyzwalacze wyłączysz w trakcie działania przez triggers.items.<id>.enabled, przetestujesz przyciskiem fire, a wszystkie naraz przez triggers.enabled.",
   "API key": "Klucz API",
   "API password (usually empty)": "Hasło API (zwykle puste)",
+  "Encryption key (empty = none)": "Klucz szyfrowania (puste = brak)",
   "API-key credential": "Poświadczenie klucza API",
   "AWS Polly": "AWS Polly",
   "AWS Polly voice (optional)": "Głos AWS Polly (opcjonalnie)",

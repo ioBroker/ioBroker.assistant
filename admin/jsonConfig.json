@@ -1888,26 +1888,32 @@
                     "lg": 12,
                     "xl": 12,
                     "items": [
-                        { "type": "text", "attr": "ip", "title": "Address (IP or host name)", "width": "25%" },
+                        { "type": "text", "attr": "ip", "title": "Address (IP or host name)", "width": "20%" },
                         {
                             "type": "number",
                             "attr": "port",
                             "title": "Port",
-                            "width": "12%",
+                            "width": "10%",
                             "min": 1,
                             "max": 65535,
                             "default": 6053
                         },
-                        { "type": "text", "attr": "room", "title": "Room", "width": "23%" },
+                        { "type": "text", "attr": "room", "title": "Room", "width": "18%" },
                         {
                             "type": "number",
                             "attr": "speechLevel",
                             "title": "Speech threshold",
-                            "width": "15%",
+                            "width": "12%",
                             "min": 10,
                             "max": 5000
                         },
-                        { "type": "text", "attr": "password", "title": "API password (usually empty)", "width": "25%" }
+                        { "type": "text", "attr": "password", "title": "API password (usually empty)", "width": "17%" },
+                        {
+                            "type": "text",
+                            "attr": "encryptionKey",
+                            "title": "Encryption key (empty = none)",
+                            "width": "23%"
+                        }
                     ]
                 },
                 "wakeWordLanguages": {

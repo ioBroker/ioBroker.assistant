@@ -5,6 +5,7 @@
   "A trigger watches states or the clock and then speaks, writes a state, or asks you a question and acts on your answer. Switch single triggers off at runtime with triggers.items.<id>.enabled, test one with its fire button, and all of them with triggers.enabled.": "Тригер стежить за станами або часом, а потім говорить, записує стан або ставить вам запитання й діє відповідно до вашої відповіді. Окремі тригери можна вимкнути під час роботи через triggers.items.<id>.enabled, перевірити кнопкою fire, а всі разом — через triggers.enabled.",
   "API key": "Ключ API",
   "API password (usually empty)": "Пароль API (зазвичай порожній)",
+  "Encryption key (empty = none)": "Ключ шифрування (порожньо = немає)",
   "API-key credential": "Облікові дані API-ключа",
   "AWS Polly": "AWS Поллі",
   "AWS Polly voice (optional)": "Голос AWS Polly (необов'язково)",
