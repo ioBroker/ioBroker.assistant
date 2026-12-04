@@ -511,6 +511,10 @@ speech recognition/synthesis available; **it does not open any network port**. T
   (`de_DE-thorsten-medium`, `de-DE-KatjaNeural`, Polly `Vicki`) is only used for that language; other languages
   get the provider's default voice, or the voice of their row in this table (e.g. `ru` → `ru_RU-dmitri-medium`).
   Piper loads the voices of the table at the start (~60 MB each). OpenAI voices speak every language.
+  Piper voices come from the tag `v1.0.0` of rhasspy/piper-voices: on `main` several voices (German
+  `thorsten`, French `siwis`, Spanish `sharvard`, Polish `darkman`, Portuguese `tugão`) are now in the format of
+  Piper 1.5, which the bundled Piper cannot speak. A voice stored in that format is replaced at the next start; a
+  voice that exists only in that format is reported in the log — choose another one.
   With OpenAI and OpenRouter a row can also name its own **TTS model**, which replaces the model set above for that
   language (e.g. `ru` → `elevenlabs/eleven-multilingual-v2`, the rest stays on `eleven-flash-v2.5`). A row with a
   model but no voice keeps the voice above for OpenAI; another OpenRouter model takes its first voice for the language,
