@@ -1315,7 +1315,14 @@ node --test test/integration/nlu.test.js
      region}`) — Store-Typen `aws`/`azure` in der Admin-Credential-Komponente definiert. Voices dynamisch: `getVoices`-
      sendTo → `listVoices` (`engines.ts`; Azure `getVoicesAsync`, Polly `DescribeVoices`, OpenAI fixe 6) → jsonConfig
      `autocompleteSendTo` (freeSolo) für `ttsVoice`/`azureVoice`/`awsVoice`. Smoke-Tests grün.
-   - **V2** lokale Engines (Vosk-STT, Piper-TTS auto-download). ⚠️ **Vosk NICHT über das `vosk`-npm-Paket**
+   - **V2** lokale Engines (Vosk-STT, Piper-TTS auto-download). **Piper-Stimmen vom Tag `v1.0.0`** von
+     rhasspy/piper-voices (Issue #55, Branch `fix/piper-voices-v1`): `main` ist im Format von Piper 1.5
+     (`piper_version` 1.5.0, Diphthonge `aɪ aʊ ɔɪ eɪ oʊ` als eigene Phoneme, ONNX neu exportiert — nur die JSON
+     tauschen geht nicht), die Binary 2023.11.14-2 bricht ab („Phonemes must be one codepoint“). Betroffen von den
+     Standardstimmen: de thorsten, fr siwis, es sharvard, pl darkman, pt tugão (geprüft 2026-12-04; alle 11 gibt es
+     unter v1.0.0). `ensureVoice`: gespeicherte Stimme mit `voiceConfigProblem` → durch v1.0.0 ersetzen; nicht unter
+     v1.0.0 → `main`, nur wenn dort im alten Format (JSON vor dem Modell geprüft, sonst gemerkte Fehlermeldung).
+     Echt geprüft auf Windows (Binary + Thorsten von HF). Piper-Fehler nennt jetzt Signal + letzte stderr-Zeile. ⚠️ **Vosk NICHT über das `vosk`-npm-Paket**
      (hängt an `ffi-napi`, das auf Node ≥20/22 NICHT baut — `node_api_basic_finalize`-Signatur). Stattdessen
      bindet `src/lib/voice/vosk.ts` die **prebuilt `libvosk`** (GitHub-Release, plattform-Asset via
      `libvoskAsset()`) direkt über **`koffi`** (moderner FFI, prebuilt, Node 22/arm64 OK) — on-demand

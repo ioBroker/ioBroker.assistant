@@ -526,7 +526,11 @@ wähle:
   Eine oben eingestellte Stimme für eine Sprache (`de_DE-thorsten-medium`, `de-DE-KatjaNeural`, Polly `Vicki`) gilt
   nur für diese Sprache; andere Sprachen bekommen die Standardstimme des Anbieters oder die Stimme ihrer Zeile in
   dieser Tabelle (z. B. `ru` → `ru_RU-dmitri-medium`). Piper lädt die Stimmen der Tabelle beim Start (je ~60 MB).
-  OpenAI-Stimmen sprechen jede Sprache.
+  OpenAI-Stimmen sprechen jede Sprache. Piper-Stimmen kommen vom Tag `v1.0.0` von rhasspy/piper-voices: auf `main`
+  liegen mehrere Stimmen (Deutsch `thorsten`, Französisch `siwis`, Spanisch `sharvard`, Polnisch `darkman`,
+  Portugiesisch `tugão`) inzwischen im Format von Piper 1.5, das das mitgelieferte Piper nicht sprechen kann. Eine
+  so gespeicherte Stimme wird beim nächsten Start ersetzt; eine Stimme, die es nur in diesem Format gibt, meldet das
+  Log — dann eine andere wählen.
   Bei OpenAI und OpenRouter kann eine Zeile auch ein eigenes **TTS-Modell** nennen, das für diese Sprache das Modell
   oben ersetzt (z. B. `ru` → `elevenlabs/eleven-multilingual-v2`, der Rest bleibt bei `eleven-flash-v2.5`). Eine Zeile
   mit Modell, aber ohne Stimme behält bei OpenAI die Stimme oben; ein anderes OpenRouter-Modell nimmt seine erste Stimme
