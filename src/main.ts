@@ -141,12 +141,20 @@ import {
 import { VoiceServer } from './lib/voice/voiceServer';
 import { WyomingServer } from './lib/voice/wyoming';
 import {
+    DEFAULT_PORT as ESPHOME_PORT,
     EsphomeSatellites,
     esphomeAddress,
     type EsphomeDevice,
     type TimerEvent,
     type WakeWordConfig,
 } from './lib/voice/esphome';
+import {
+    browseEsphome,
+    discoverSatellites,
+    movedDevices,
+    type DiscoveredDevice,
+    type KnownSatellite,
+} from './lib/voice/esphomeDiscovery';
 import {
     describeWakeWordLanguages,
     parseWakeWordLanguages,
@@ -265,6 +273,13 @@ const NLU_DEVICES_TTL_MS = 60_000;
  * confirmation by text.
  */
 const SCRIPT_TOPIC_MS = 2 * 60_000;
+
+/**
+ * ESPHome satellites that are offline are looked up by their MAC this long after the start (they had time to
+ * connect) and then this often while one stays offline: a router that gives a device another address.
+ */
+const ESPHOME_FOLLOW_FIRST_MS = 2 * 60_000;
+const ESPHOME_FOLLOW_EVERY_MS = 5 * 60_000;
 
 /**
  * Why a request skips the local tiers: it names a script, it answers a question about one, or pictures came with it
@@ -648,6 +663,11 @@ class Assistant extends Adapter {
     private esphome: EsphomeSatellites | null = null;
     /** Serves spoken replies to ESPHome satellites over HTTP; null unless those are enabled. */
     private media: MediaServer | null = null;
+    /** Table address of an ESPHome satellite → whether it is connected (absent = not since the start). */
+    private readonly esphomeOnline = new Map<string, boolean>();
+    /** Looks for ESPHome satellites that got another address, see {@link followEsphomeAddresses}. */
+    private esphomeFollowTimer: ReturnType<typeof setTimeout> | null = null;
+    private esphomeFollowBusy = false;
     /** Uploaded wake words (`assistant.0/wakewords/`), offered to every ESPHome satellite. */
     private readonly customWakeWords = new Map<string, CustomWakeWord>();
     /** Loads {@link customWakeWords} once from the file storage; later calls wait for the same load. */
@@ -676,7 +696,7 @@ class Assistant extends Adapter {
     private ffmpegCheck: { bin: string; ok: boolean; at: number } | null = null;
     /** Satellites whose `volume` state exists and is subscribed (see updateSatelliteVolume). */
     private readonly satVolumeEnsured = new Set<string>();
-    /** ESPHome satellite id → the table address already written to its object (see markEsphomeSatellite). */
+    /** ESPHome satellite id → `<table address> <mac>` already written to its object (see markEsphomeSatellite). */
     private readonly satEsphomeMarked = new Map<string, string>();
     /** Native (ioBroker) satellite state-id → sender instance id, so we can push announcements back to it. */
     private readonly nativeSatFrom = new Map<string, string>();
@@ -1183,6 +1203,7 @@ class Assistant extends Adapter {
             silenceMs: cfg.esphomeSilenceMs || 0,
             log: this.log,
             onStatus: (device, room, state, address) => {
+                this.esphomeOnline.set(address, state !== 'offline');
                 this.updateSatelliteState(device, room, state)
                     .then(() => this.markEsphomeSatellite(device, room, address))
                     .catch(e => this.log.debug(`satellite state update failed: ${(e as Error).message}`));
@@ -1225,6 +1246,9 @@ class Assistant extends Adapter {
         this.log.info(
             `ESPHome satellites: ${devices.length} device(s), STT=${cfg.sttProvider || 'openai'}, TTS=${cfg.ttsProvider || 'openai'}.`,
         );
+        if (cfg.esphomeFollowAddress !== false) {
+            this.scheduleEsphomeFollow(ESPHOME_FOLLOW_FIRST_MS);
+        }
         if (!this.voice && !this.wyoming) {
             this.warmupEngines(stt, tts, language); // nobody warmed the engines up yet
         }
@@ -1747,10 +1771,13 @@ class Assistant extends Adapter {
      */
     private async markEsphomeSatellite(device: string, room: string, address: string): Promise<void> {
         const id = await this.ensureSatelliteObjects(device, room);
-        if (this.satEsphomeMarked.get(id) === address) {
+        // The MAC too (`native.mac`): it finds the device again when the router gives it another address.
+        const mac = this.esphome?.macOf(address) || '';
+        const mark = `${address} ${mac}`;
+        if (this.satEsphomeMarked.get(id) === mark) {
             return;
         }
-        this.satEsphomeMarked.set(id, address);
+        this.satEsphomeMarked.set(id, mark);
         await this.setObjectNotExistsAsync(`satellites.${id}.dialog`, {
             type: 'state',
             common: {
@@ -1766,8 +1793,11 @@ class Assistant extends Adapter {
         this.subscribeStates(`satellites.${id}.dialog`);
         await this.setStateAsync(`satellites.${id}.dialog`, { val: !!this.esphome?.dialog(device), ack: true });
         const obj = await this.getObjectAsync(`satellites.${id}`);
-        if ((obj?.native as { esphome?: string } | undefined)?.esphome !== address) {
-            await this.extendObjectAsync(`satellites.${id}`, { native: { esphome: address } });
+        const native = (obj?.native || {}) as { esphome?: string; mac?: string };
+        if (native.esphome !== address || (mac && native.mac !== mac)) {
+            await this.extendObjectAsync(`satellites.${id}`, {
+                native: mac ? { esphome: address, mac } : { esphome: address },
+            });
         }
         await this.setStateAsync(`satellites.${id}.host`, { val: address, ack: true });
     }
@@ -1813,6 +1843,124 @@ class Assistant extends Adapter {
             if (reason) {
                 this.log.info(`Satellite ${id} removed: ${reason}`);
                 await this.forgetSatellite(id);
+            }
+        }
+    }
+
+    /** ESPHome satellites that connected once: the table address and MAC on their objects (see markEsphomeSatellite). */
+    private async knownEsphomeSatellites(): Promise<KnownSatellite[]> {
+        const prefix = `${this.namespace}.satellites.`;
+        const view = await this.getObjectViewAsync('system', 'device', { startkey: prefix, endkey: `${prefix}香` });
+        const known: KnownSatellite[] = [];
+        for (const row of view.rows) {
+            const native = (row.value?.native || {}) as { esphome?: unknown; mac?: unknown };
+            if (typeof native.esphome === 'string' && native.esphome && typeof native.mac === 'string' && native.mac) {
+                known.push({ address: native.esphome, mac: native.mac });
+            }
+        }
+        return known;
+    }
+
+    /** The network interface for mDNS: the configured bind address if it is one, else all. */
+    private mdnsInterface(): string {
+        const bind = (this.config.bind || '').trim();
+        return bind && bind !== '0.0.0.0' && /^\d+\.\d+\.\d+\.\d+$/.test(bind) ? bind : '';
+    }
+
+    /**
+     * Satellites tab, "Search": the ESPHome devices in the network, each one not in the table asked what it is.
+     * `rows` = the table of the form (also unsaved), so a row just added counts.
+     */
+    private async discoverEsphome(rows: EsphomeDevice[]): Promise<DiscoveredDevice[]> {
+        const known = await this.knownEsphomeSatellites().catch(() => []);
+        const devices = await discoverSatellites({
+            rows: rows.filter(row => row && typeof row.ip === 'string' && row.ip.trim()),
+            known,
+            browse: () => browseEsphome({ interface: this.mdnsInterface() }),
+        });
+        const voice = devices.filter(d => d.voice).length;
+        this.log.info(
+            `ESPHome search: ${devices.length} device(s) found${voice ? `, ${voice} new voice satellite(s)` : ''}`,
+        );
+        return devices;
+    }
+
+    private scheduleEsphomeFollow(ms: number): void {
+        if (this.esphomeFollowTimer) {
+            clearTimeout(this.esphomeFollowTimer);
+        }
+        this.esphomeFollowTimer = setTimeout(() => {
+            this.esphomeFollowTimer = null;
+            this.followEsphomeAddresses()
+                .catch(e => this.log.debug(`ESPHome address check failed: ${(e as Error).message}`))
+                .finally(() => {
+                    if (this.esphome) {
+                        this.scheduleEsphomeFollow(ESPHOME_FOLLOW_EVERY_MS);
+                    }
+                });
+        }, ms);
+        this.esphomeFollowTimer.unref?.();
+    }
+
+    /**
+     * A satellite of the table that stays offline is looked up by its MAC; answers it under another address (DHCP),
+     * its row gets that address and the instance restarts. Only rows with an IP address (a host name follows by
+     * itself) of satellites that connected once — the MAC comes from them. The satellite object keeps its id: its
+     * `native.esphome` moves along first, so {@link removeStaleEsphomeSatellites} does not take it for a deleted row.
+     */
+    private async followEsphomeAddresses(): Promise<void> {
+        if (this.esphomeFollowBusy || !this.esphome) {
+            return;
+        }
+        this.esphomeFollowBusy = true;
+        try {
+            const rows = (this.config.esphomeDevices || []) as EsphomeDevice[];
+            const offline = (address: string): boolean => this.esphomeOnline.get(address) !== true;
+            if (!rows.some(row => row?.ip?.trim() && offline(esphomeAddress(row)))) {
+                return;
+            }
+            const known = await this.knownEsphomeSatellites();
+            // Search the network only if an offline row has a MAC to look for.
+            const searchable = rows.some(row => {
+                const address = row?.ip?.trim() ? esphomeAddress(row) : '';
+                return address && offline(address) && known.some(k => k.address === address);
+            });
+            if (!searchable) {
+                return;
+            }
+            const found = await browseEsphome({ interface: this.mdnsInterface() });
+            const moved = movedDevices(rows, known, found, offline);
+            if (!moved.length) {
+                return;
+            }
+            const next = rows.map(row => ({ ...row }));
+            for (const move of moved) {
+                const to = esphomeAddress({ ip: move.ip, port: move.port });
+                this.log.info(
+                    `ESPHome satellite ${move.from} answers under ${to} now (same MAC) — the address in the table is updated`,
+                );
+                next[move.index].ip = move.ip;
+                if ((Number(next[move.index].port) || ESPHOME_PORT) !== move.port) {
+                    next[move.index].port = move.port;
+                }
+                await this.moveSatelliteMark(move.from, to);
+            }
+            // Writing the settings restarts the instance, which connects to the new addresses.
+            await this.extendForeignObjectAsync(`system.adapter.${this.namespace}`, {
+                native: { esphomeDevices: next },
+            });
+        } finally {
+            this.esphomeFollowBusy = false;
+        }
+    }
+
+    /** Point the satellite object of a table address to the new address of its row. */
+    private async moveSatelliteMark(from: string, to: string): Promise<void> {
+        const prefix = `${this.namespace}.satellites.`;
+        const view = await this.getObjectViewAsync('system', 'device', { startkey: prefix, endkey: `${prefix}香` });
+        for (const row of view.rows) {
+            if ((row.value?.native as { esphome?: unknown } | undefined)?.esphome === from) {
+                await this.extendForeignObjectAsync(row.id, { native: { esphome: to } });
             }
         }
     }
@@ -4033,6 +4181,25 @@ class Assistant extends Adapter {
             const result = await this.downloadFfmpeg(typeof raw === 'string' ? raw : this.config.ffmpegPath || '');
             if (obj.callback) {
                 this.sendTo(obj.from, obj.command, result, obj.callback);
+            }
+            return;
+        }
+
+        // Satellites tab: search the network for ESPHome devices. message = { devices } (the table of the form, so
+        // unsaved rows count; absent = the saved one) → { devices: DiscoveredDevice[] } or { error }.
+        if (obj.command === 'discoverEsphome') {
+            const raw = (obj.message as { devices?: unknown } | undefined)?.devices;
+            const rows = (Array.isArray(raw) ? raw : this.config.esphomeDevices || []) as EsphomeDevice[];
+            let payload: Record<string, unknown>;
+            try {
+                payload = { devices: await this.discoverEsphome(rows) };
+            } catch (e) {
+                const error = (e as Error).message;
+                this.log.warn(`ESPHome search failed: ${error}`);
+                payload = { error };
+            }
+            if (obj.callback) {
+                this.sendTo(obj.from, obj.command, payload, obj.callback);
             }
             return;
         }
@@ -10550,6 +10717,10 @@ class Assistant extends Adapter {
     }
 
     private async onUnload(callback: () => void): Promise<void> {
+        if (this.esphomeFollowTimer) {
+            clearTimeout(this.esphomeFollowTimer);
+            this.esphomeFollowTimer = null;
+        }
         if (this.standardsTimer) {
             clearTimeout(this.standardsTimer);
         }

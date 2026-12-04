@@ -94,7 +94,7 @@ const MIC_SAMPLE_RATE = 16000;
  */
 const WAKE_CHIRP_MS = 600;
 /** Default API port of an ESPHome device. */
-const DEFAULT_PORT = 6053;
+export const DEFAULT_PORT = 6053;
 /** Keepalive interval; two missed replies count as a dead link. */
 const PING_INTERVAL_MS = 20_000;
 /** Wait between reconnect attempts. Devices reboot, and a Wi-Fi speaker drops off now and then. */
@@ -309,6 +309,15 @@ export function esphomeAddress(device: Pick<EsphomeDevice, 'ip' | 'port'>): stri
     return port === DEFAULT_PORT ? ip : `${ip}:${port}`;
 }
 
+/**
+ * A MAC address as twelve lower-case hex digits, '' if it is none. ESPHome writes it with colons in the device info
+ * (`A8:E2:91:51:F8:89`) and without in its mDNS announcement (`a8e29151f889`); the ThirdReality announces it with colons.
+ */
+export function normalizeMac(mac: unknown): string {
+    const hex = (typeof mac === 'string' ? mac : '').toLowerCase().replace(/[^0-9a-f]/g, '');
+    return hex.length === 12 ? hex : '';
+}
+
 export interface EsphomeDevice {
     /** Host name or IP of the satellite. */
     ip: string;
@@ -519,6 +528,11 @@ export class EsphomeSatellites {
         return this.connections.filter(c => c.online).map(c => c.deviceName);
     }
 
+    /** MAC address of the device of a table row (`esphomeAddress`), once it connected; '' before. */
+    macOf(address: string): string {
+        return this.connections.find(c => c.address === address)?.mac || '';
+    }
+
     /** Wake-word configuration of one connected satellite, or null if it is unknown/offline. */
     wakeWords(device: string): WakeWordConfig | null {
         return this.connections.find(c => c.online && c.deviceName === device)?.wakeWordConfig ?? null;
@@ -703,7 +717,9 @@ class EsphomeConnection {
     /** Configured speech threshold, 0 = {@link DEFAULT_SPEECH_LEVEL}. */
     private readonly speechLevel: number;
     /** `ip`, or `ip:port` for another port than the default — how the adapter recognises the table row. */
-    private readonly address: string;
+    readonly address: string;
+    /** MAC address from the device info ({@link normalizeMac}), '' until the device answered once. */
+    mac = '';
     /** The device's friendly name, for entities without a name of their own. */
     private friendlyName = '';
     /**
@@ -1041,6 +1057,7 @@ class EsphomeConnection {
                 this.deviceName = info.getName() || this.host;
                 this.friendlyName = info.getFriendlyName?.() || info.getName() || '';
                 this.manufacturer = info.getManufacturer?.() || '';
+                this.mac = normalizeMac(info.getMacAddress?.()) || this.mac;
                 this.online = true;
                 this.opts.log.info(
                     `ESPHome satellite online: ${this.deviceName} (${info.getModel()}) @ ${this.host}${this.room ? `, room ${this.room}` : ''}`,

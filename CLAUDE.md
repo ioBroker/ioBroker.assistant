@@ -19,6 +19,30 @@ Langfristig sollen auch TTS/STT-Engines, Satelliten-Audio und Wake-Word hier hin
 Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`).
 
 **Fertig:**
+- **ESPHome-Satelliten finden + IP nachführen** (Nutzerwunsch 2026-12-04, in `main` gemergt 2026-12-04, nicht
+  released, nicht live). `src/lib/voice/esphomeDiscovery.ts`: `browseEsphome` (multicast-dns, jetzt direkte
+  Abhängigkeit; PTR `_esphomelib._tcp.local` bei 0 und 1 s, fehlende SRV/TXT/A einzeln nachgefragt, Adresse = A-Record,
+  sonst Absender; TXT: `mac`, `friendly_name`, `api_encryption` = Schlüssel nötig / `api_encryption_supported`) — die
+  `Discovery` von `@2colors` nicht nehmen (`typeof x === undefined` → Absender-Adresse kommt nie an, TXT per
+  `toString()` mit Kommas zerlegt). Die Ankündigung sagt **nicht**, ob es ein Sprachsatellit ist → `probeEsphome`:
+  Klartext Hello + DeviceInfoRequest (vor der Authentifizierung erlaubt), `voice_assistant_feature_flags` & 1,
+  DisconnectRequest, nichts abonniert; Antwort mit Byte 1 = verschlüsselt. ThirdReality nimmt mehrere Clients
+  (`ApiServer.cpp`: Liste `connections_`, Pipeline-Nachrichten nur an den, der abonniert hat). `discoverSatellites`
+  (Tabelle per Adresse, Hostname/Name oder MAC eines bekannten Satelliten = `configured`, verschlüsselte nicht fragen,
+  max. 4 parallel), `movedDevices` (offline + IPv4 in der Zeile + MAC bekannt + genau ein Gerät mit der MAC unter
+  anderer Adresse, die keine andere Zeile hat). `esphome.ts`: `normalizeMac`, `DEFAULT_PORT` exportiert,
+  `EsphomeConnection.mac` aus der DeviceInfo, `EsphomeSatellites.macOf(address)`. `main.ts`: `markEsphomeSatellite`
+  schreibt `native.mac` neben `native.esphome`; sendTo `discoverEsphome {devices}` (Tabelle des Formulars);
+  `esphomeOnline` aus `onStatus`; `followEsphomeAddresses` (Config `esphomeFollowAddress`, Default an; 2 min nach dem
+  Start, dann alle 5 min, sucht nur, wenn eine Offline-Zeile eine bekannte MAC hat) → erst `native.esphome` des
+  Satelliten-Objekts umziehen (sonst löscht `removeStaleEsphomeSatellites` ihn), dann `esphomeDevices` in die eigene
+  Config → Neustart. mDNS-Schnittstelle = `bind`, wenn gesetzt. GUI `EsphomeDiscoveryComponent.tsx` unter der Tabelle:
+  „Hinzufügen“ per `props.onChange(data, undefined, () => oContext.forceUpdate(['esphomeDevices'], data))` — die
+  json-config-Tabelle liest ihre Zeilen nur beim Mount, ohne `forceUpdate` sieht man die neue Zeile nicht.
+  **Echt im LAN geprüft** (2026-12-04): ThirdReality 192.168.1.195 (Flags 61, MAC aus TXT mit Doppelpunkten) und ein
+  reTerminal (ESP32, ESPHome 2026.11.0, `voice:false`) gefunden; ThirdReality antwortet nach 250–530 ms; main per
+  Wegwerf-Harness (sendTo, Umzug 192.168.1.77 → .195 schreibt Objekt + Zeile, alles online = keine Suche). GUI nicht
+  im Admin geöffnet. Test: `esphomeDiscovery.test.js`.
 - **ESPHome mit verschlüsselter API (Noise)** (Issue #54, TECHO5 auf Echo Dot 2; PR #56, nicht released, nicht am
   Gerät). `src/lib/voice/esphomeNoise.ts` `NoiseClient`: `Noise_NNpsk0_25519_ChaChaPoly_SHA256`, Prolog
   `NoiseAPIInit\0\0`, nur `node:crypto`; Spalte `encryptionKey` in `esphomeDevices` (base64, 32 Bytes,

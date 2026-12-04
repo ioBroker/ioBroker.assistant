@@ -303,5 +303,20 @@
     "custom_assistant_Follow-up questions in a conversation go straight to the cloud.": "Les questions de suivi dans une conversation vont directement dans le cloud.",
     "custom_assistant_What no step understands gets a fixed sentence.": "Ce qu’aucune étape ne comprend reçoit une phrase fixe en réponse.",
     "custom_assistant_Music": "Musique",
-    "custom_assistant_Adapter command": "Commande d'adaptateur"
+    "custom_assistant_Adapter command": "Commande d'adaptateur",
+    "custom_assistant_Add": "Ajouter",
+    "custom_assistant_Add it and enter its encryption key in the table": "Ajoutez-le et saisissez sa clé de cryptage dans le tableau",
+    "custom_assistant_Added": "Ajouté",
+    "custom_assistant_Address": "Adresse",
+    "custom_assistant_Device": "Appareil",
+    "custom_assistant_Encrypted, key needed": "Chiffré, clé nécessaire",
+    "custom_assistant_Enter the room in the new row (and the key of an encrypted device), then save.": "Indiquez la pièce dans la nouvelle ligne (et la clé d'un appareil chiffré), puis enregistrez.",
+    "custom_assistant_In the table": "Dans le tableau",
+    "custom_assistant_No ESPHome device answered. The search reaches only devices in the same network segment (not in another VLAN, not from Docker without host network): enter the address by hand.": "Aucun appareil ESPHome n'a répondu. La recherche atteint uniquement les appareils du même segment de réseau (pas dans un autre VLAN, pas depuis Docker sans réseau hôte) : saisissez l'adresse à la main.",
+    "custom_assistant_No response": "Aucune réponse",
+    "custom_assistant_No voice assistant": "Pas d'assistant vocal",
+    "custom_assistant_Search the network for ESPHome satellites": "Rechercher sur le réseau les satellites ESPHome",
+    "custom_assistant_Searching, about 5 seconds": "Recherche, environ 5 secondes",
+    "custom_assistant_Start the instance to search": "Démarrer l'instance pour rechercher",
+    "custom_assistant_Voice satellite": "Satellite vocal"
 }

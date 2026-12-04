@@ -1916,6 +1916,34 @@
                         }
                     ]
                 },
+                "_esphomeDiscovery": {
+                    "type": "custom",
+                    "i18n": true,
+                    "url": "custom/customComponents.js",
+                    "name": "ConfigCustomAssistant/Components/EsphomeDiscoveryComponent",
+                    "guiApi": 2,
+                    "bundlerType": "module",
+                    "hidden": "!data.voiceEnabled || !data.esphomeEnabled",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "esphomeFollowAddress": {
+                    "newLine": true,
+                    "type": "checkbox",
+                    "label": "Follow address changes",
+                    "help": "A satellite that stays offline is looked for in the network by its MAC address (mDNS). If it answers under another address — the router gave it a new one —, its row gets that address and the instance restarts. Only for rows with an IP address and satellites that were connected once.",
+                    "default": true,
+                    "hidden": "!data.voiceEnabled || !data.esphomeEnabled",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 6,
+                    "xl": 6
+                },
                 "wakeWordLanguages": {
                     "newLine": true,
                     "type": "table",

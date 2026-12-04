@@ -303,5 +303,20 @@
     "custom_assistant_Follow-up questions in a conversation go straight to the cloud.": "Vervolgvragen in een lopend gesprek gaan direct naar de cloud.",
     "custom_assistant_What no step understands gets a fixed sentence.": "Wat geen enkele stap begrijpt, krijgt een vaste zin als antwoord.",
     "custom_assistant_Music": "Muziek",
-    "custom_assistant_Adapter command": "Adapteropdracht"
+    "custom_assistant_Adapter command": "Adapteropdracht",
+    "custom_assistant_Add": "Toevoegen",
+    "custom_assistant_Add it and enter its encryption key in the table": "Voeg het toe en voer de coderingssleutel in de tabel in",
+    "custom_assistant_Added": "Toegevoegd",
+    "custom_assistant_Address": "Adres",
+    "custom_assistant_Device": "Apparaat",
+    "custom_assistant_Encrypted, key needed": "Versleuteld, sleutel nodig",
+    "custom_assistant_Enter the room in the new row (and the key of an encrypted device), then save.": "Vul de kamer in de nieuwe rij in (en de sleutel van een versleuteld apparaat) en sla daarna op.",
+    "custom_assistant_In the table": "In de tafel",
+    "custom_assistant_No ESPHome device answered. The search reaches only devices in the same network segment (not in another VLAN, not from Docker without host network): enter the address by hand.": "Geen ESPHome-apparaat beantwoord. De zoekopdracht bereikt alleen apparaten in hetzelfde netwerksegment (niet in een ander VLAN, niet vanuit Docker zonder hostnetwerk): voer het adres handmatig in.",
+    "custom_assistant_No response": "Geen reactie",
+    "custom_assistant_No voice assistant": "Geen stemassistent",
+    "custom_assistant_Search the network for ESPHome satellites": "Zoek in het netwerk naar ESPHome-satellieten",
+    "custom_assistant_Searching, about 5 seconds": "Zoeken, ongeveer 5 seconden",
+    "custom_assistant_Start the instance to search": "Start het exemplaar om te zoeken",
+    "custom_assistant_Voice satellite": "Spraaksatelliet"
 }

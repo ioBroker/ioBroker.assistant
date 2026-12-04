@@ -303,5 +303,20 @@
     "custom_assistant_Follow-up questions in a conversation go straight to the cloud.": "Le domande successive in una conversazione vanno direttamente al cloud.",
     "custom_assistant_What no step understands gets a fixed sentence.": "Ciò che nessun passaggio capisce riceve una frase fissa come risposta.",
     "custom_assistant_Music": "Musica",
-    "custom_assistant_Adapter command": "Comando dell'adattatore"
+    "custom_assistant_Adapter command": "Comando dell'adattatore",
+    "custom_assistant_Add": "Aggiungere",
+    "custom_assistant_Add it and enter its encryption key in the table": "Aggiungilo e inserisci la sua chiave di crittografia nella tabella",
+    "custom_assistant_Added": "Aggiunto",
+    "custom_assistant_Address": "Indirizzo",
+    "custom_assistant_Device": "Dispositivo",
+    "custom_assistant_Encrypted, key needed": "Crittografato, è necessaria la chiave",
+    "custom_assistant_Enter the room in the new row (and the key of an encrypted device), then save.": "Inserisci la stanza nella nuova riga (e la chiave di un dispositivo crittografato), quindi salva.",
+    "custom_assistant_In the table": "Nella tabella",
+    "custom_assistant_No ESPHome device answered. The search reaches only devices in the same network segment (not in another VLAN, not from Docker without host network): enter the address by hand.": "Nessun dispositivo ESPHome ha risposto. La ricerca raggiunge solo i dispositivi nello stesso segmento di rete (non in un'altra VLAN, non da Docker senza rete host): inserisci l'indirizzo manualmente.",
+    "custom_assistant_No response": "Nessuna risposta",
+    "custom_assistant_No voice assistant": "Nessun assistente vocale",
+    "custom_assistant_Search the network for ESPHome satellites": "Cerca nella rete i satelliti ESPHome",
+    "custom_assistant_Searching, about 5 seconds": "Ricerca, circa 5 secondi",
+    "custom_assistant_Start the instance to search": "Avvia l'istanza per la ricerca",
+    "custom_assistant_Voice satellite": "Satellite vocale"
 }

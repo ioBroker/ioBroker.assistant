@@ -598,8 +598,26 @@ native API" is simply the protocol the stock firmware already speaks.
 2. Add one row per device: **address** (e.g. `192.168.1.195`), **port** (empty = 6053), **room**, and a
    **password** only if the device really has an API password set.
    If the device uses the encrypted API, also enter its **encryption key** — see below.
+   Or let the adapter find them: **Search the network for ESPHome satellites** (below the table, the instance
+   has to run) — see *Finding satellites*.
 3. Save. The adapter connects, logs the device name and its active wake word, and the satellite shows up
    under `assistant.0.satellites.*` like any other.
+
+**Finding satellites.** Every ESPHome device announces itself in the network (mDNS, `_esphomelib._tcp`), the
+same way Home Assistant finds it. The search lists the devices that answer within about 5 seconds and asks each
+one that is not in the table yet what it is — a short connection that subscribes to nothing, so it does not
+disturb another client of the device. *Voice satellite* devices get an **Add** button that puts a row with
+their address into the table; fill in the room and save. *No voice assistant* is an ESPHome device without one
+(a light switch, a display). *Encrypted, key needed*: the device has an encryption key, so it cannot be asked
+without it — add it and enter the key in the row. mDNS only reaches the own network segment: a device in
+another VLAN (without an mDNS reflector) or an ioBroker in Docker without host networking finds nothing; enter
+the address by hand then. With **Bind address** set, the search runs on that interface only.
+
+**Address changes.** With **Follow address changes** (on by default) the adapter looks for a satellite by its
+MAC address when it stays offline — 2 minutes after the start, then every 5 minutes. If the router gave it
+another address, its row gets the new one (the log says *answers under … now (same MAC)*) and the instance
+restarts. This needs a row with an IP address (a host name follows by itself) and a satellite that was connected
+at least once, because that is where the MAC comes from.
 
 Wake word, echo cancellation and playback stay on the device; the adapter does speech recognition, the
 answer and speech synthesis. Announcements (`tts.text`, `satellites.<id>.tts`, timers, alarms) reach

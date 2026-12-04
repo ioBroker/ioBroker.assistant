@@ -226,6 +226,11 @@ export interface AdapterConfig {
      * in the file storage (`<instance>/captures/`, newest 50) — for diagnosing false wakes and quiet microphones.
      */
     esphomeSaveCaptures: boolean;
+    /**
+     * An ESPHome satellite that stays offline is looked up by its MAC (mDNS); answers it under another address, its
+     * row gets that address and the instance restarts. Default on.
+     */
+    esphomeFollowAddress: boolean;
     /** Global voice language (ISO-639-1, '' = adapter/system language). Drives STT hint + TTS. */
     voiceLanguage: string;
     /** Dedicated OpenAI key for STT/TTS; empty → reuse the main key when provider === 'openai'. */
