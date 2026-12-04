@@ -613,10 +613,11 @@ api:
 
 For a self-built device it is in that YAML (or in the ESPHome dashboard under the device's *Show API
 key*). Ready-made firmware such as TECHO5 on a converted Echo Dot shows it in its own setup or documentation.
-Copy it into the column **Encryption key** of the device's row. With a key the API password is not needed —
-ESPHome accepts one only without encryption. A wrong key is logged once as a warning (*the device rejected
-the encryption key*); the adapter keeps trying, so correcting the key and saving is enough. Leave the column
-empty for devices without encryption. Like the other columns of the table, the key is stored unencrypted in
+Copy it into the column **Encryption key** of the device's row. Leave the API password empty: ESPHome removed
+it in 2026.1; only an older firmware that has both a key and a password needs both columns. If the device
+does not answer the encrypted handshake within 15 s, that is logged once as a warning and the adapter dials
+again. A wrong key is logged once as a warning (*the device rejected the encryption key*); the adapter keeps
+trying, so correcting the key and saving is enough. Leave the column empty for devices without encryption. Like the other columns of the table, the key is stored unencrypted in
 the instance configuration.
 
 Two things work differently here:

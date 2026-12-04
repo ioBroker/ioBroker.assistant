@@ -19,6 +19,17 @@ Langfristig sollen auch TTS/STT-Engines, Satelliten-Audio und Wake-Word hier hin
 Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`).
 
 **Fertig:**
+- **ESPHome mit verschlüsselter API (Noise)** (Issue #54, TECHO5 auf Echo Dot 2; PR #56, nicht released, nicht am
+  Gerät). `src/lib/voice/esphomeNoise.ts` `NoiseClient`: `Noise_NNpsk0_25519_ChaChaPoly_SHA256`, Prolog
+  `NoiseAPIInit\0\0`, nur `node:crypto`; Spalte `encryptionKey` in `esphomeDevices` (base64, 32 Bytes,
+  `parseNoiseKey`). Gegen **noise-c** (`@richardhopton/noise-c.wasm`, liegt in node_modules) als Responder
+  geprüft (Handshake, beide Richtungen, falscher Schlüssel) — der Test im Repo nutzt ein eigenes Fake-Gerät.
+  `NOISE_HANDSHAKE_MS` 15 s (Option `handshakeTimeoutMs`): der Keepalive startet erst in `handshake()`, ein
+  stummes Gerät hielt sonst die Verbindung ewig. `AuthenticationRequest` über Noise nur mit eingetragenem
+  Passwort: ESPHome hat das API-Passwort in **2026.1.0 entfernt** (authentifiziert beim Hello), ältere Firmware
+  prüfte es auch verschlüsselt (`USE_API_PASSWORD`). Neuere ESPHome-dev wechselt bei Noise-Hello ohne eigenen
+  Schlüssel auf eine Null-PSK (`upgrade_helper_to_noise_`) → dann meldet der Adapter „rejected the encryption key“.
+  Fehler des verschlüsselten Transports einmal als Warnung (`noiseProblem`), danach debug.
 - **Geschlecht der Stimme pro Sprache** (Nutzerwunsch 2026-11-29: weibliche Stimme sagte „сделал“; nicht committet,
   nicht live). Spalte `gender` (`female`/`male`/'') in `ttsVoices`; `speechLanguage.ts` `parseVoiceGenders` (eine Zeile
   nur mit Sprache + Geschlecht zählt = Stimme oben, `parseVoiceTable` bleibt unverändert → kein eigener Engine-Eintrag),

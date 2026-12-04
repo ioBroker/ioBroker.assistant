@@ -42,7 +42,7 @@ export function parseNoiseKey(key: string): Buffer {
 
 // ── primitives ──────────────────────────────────────────────────────────────────────────────────────
 
-/** What `createCipheriv`/`createDecipheriv` return for ChaCha20-Poly1305 — older @types/node lack that overload. */
+/** What `createCipheriv`/`createDecipheriv` return for ChaCha20-Poly1305 — older `@types/node` lack that overload. */
 interface Aead {
     setAAD(ad: Uint8Array, options: { plaintextLength: number }): unknown;
     setAuthTag(tag: Uint8Array): unknown;
@@ -70,7 +70,7 @@ function hmac(key: Uint8Array, ...parts: Uint8Array[]): Buffer {
 function hkdf(ck: Uint8Array, ikm: Uint8Array, outputs: number): Buffer[] {
     const temp = hmac(ck, ikm);
     const out: Buffer[] = [];
-    let previous = EMPTY;
+    let previous: Buffer = EMPTY;
     for (let i = 1; i <= outputs; i++) {
         previous = hmac(temp, previous, Buffer.from([i]));
         out.push(previous);

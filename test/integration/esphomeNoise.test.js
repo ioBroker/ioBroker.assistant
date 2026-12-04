@@ -255,10 +255,11 @@ function noiseDevice(psk) {
     return seen;
 }
 
-function satellitesFor(port, key, log, statuses) {
+function satellitesFor(port, key, log, statuses, extra = {}) {
     const media = new MediaServer({ port: 0, log: silentLog });
     const satellites = new EsphomeSatellites({
-        devices: [{ ip: '127.0.0.1', port, room: 'Küche', encryptionKey: key, password: 'ignored' }],
+        devices: [{ ip: '127.0.0.1', port, room: 'Küche', encryptionKey: key, password: extra.password || '' }],
+        handshakeTimeoutMs: extra.handshakeTimeoutMs,
         language: 'de',
         stt: { transcribe: async () => '' },
         tts: { synthesize: async () => ({ pcm: Buffer.alloc(3200), sampleRate: 16000 }) },
@@ -293,7 +294,76 @@ test('a satellite with an encryption key comes online over the encrypted API', a
     assert.ok(statuses.includes('idle'));
     assert.equal(device.ids[0], 1, 'HelloRequest comes first, after the handshake');
     assert.ok(device.ids.includes(9), 'DeviceInfoRequest was sent');
-    assert.ok(!device.ids.includes(3), 'no AuthenticationRequest over the encrypted API');
+    assert.ok(!device.ids.includes(3), 'no AuthenticationRequest without a password');
+});
+
+test('a configured password goes over the encrypted API too (ESPHome before 2026.1)', async t => {
+    const device = noiseDevice(PSK);
+    const port = await device.listen();
+    const { media, satellites } = satellitesFor(port, KEY, silentLog, [], { password: 'secret' });
+    await media.start();
+    t.after(async () => {
+        await satellites.stop();
+        await media.stop();
+        await device.close();
+    });
+
+    await satellites.start();
+    await sleep(500);
+
+    assert.deepEqual(satellites.devices(), ['techo5-dot']);
+    assert.deepEqual(device.ids.slice(0, 2), [1, 3], 'HelloRequest, then AuthenticationRequest');
+});
+
+test('a device that never answers the handshake is dropped, with one warning', async t => {
+    const sockets = { opened: 0, closed: 0 };
+    const server = net.createServer(socket => {
+        sockets.opened++;
+        socket.resume(); // read (and drop) the client's hello, or the end of the stream is never noticed
+        socket.on('close', () => sockets.closed++);
+        socket.on('error', () => {});
+    });
+    const port = await new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
+    const logged = { warn: [], error: [] };
+    const log = { ...silentLog, warn: m => logged.warn.push(m), error: m => logged.error.push(m) };
+    const statuses = [];
+    const { media, satellites } = satellitesFor(port, KEY, log, statuses, { handshakeTimeoutMs: 300 });
+    await media.start();
+    t.after(async () => {
+        await satellites.stop();
+        await media.stop();
+        await new Promise(resolve => server.close(() => resolve()));
+    });
+
+    await satellites.start();
+    await sleep(150);
+    assert.equal(sockets.opened, 1);
+    assert.equal(sockets.closed, 0, 'still waiting for the device');
+    await sleep(400);
+
+    assert.equal(sockets.closed, 1, 'the silent connection was closed');
+    assert.deepEqual(satellites.devices(), []);
+    assert.equal(logged.error.length, 0, logged.error.join('\n'));
+    assert.equal(logged.warn.length, 1, logged.warn.join('\n'));
+    assert.match(logged.warn[0], /no answer to the encrypted handshake/);
+});
+
+test('a device that answers in time is not dropped by the handshake timeout', async t => {
+    const device = noiseDevice(PSK);
+    const port = await device.listen();
+    const { media, satellites } = satellitesFor(port, KEY, silentLog, [], { handshakeTimeoutMs: 300 });
+    await media.start();
+    t.after(async () => {
+        await satellites.stop();
+        await media.stop();
+        await device.close();
+    });
+
+    await satellites.start();
+    await sleep(700);
+
+    assert.deepEqual(satellites.devices(), ['techo5-dot']);
+    assert.equal(device.connections, 1, 'one connection, no reconnect');
 });
 
 test('a wrong key is one clear warning, not an error', async t => {

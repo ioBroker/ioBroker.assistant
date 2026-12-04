@@ -99,6 +99,11 @@ const DEFAULT_PORT = 6053;
 const PING_INTERVAL_MS = 20_000;
 /** Wait between reconnect attempts. Devices reboot, and a Wi-Fi speaker drops off now and then. */
 const RECONNECT_MS = 10_000;
+/**
+ * Longest wait for the encrypted handshake. The keepalive starts only after it, so a device that took the TCP
+ * connection and then went silent (switched off mid-handshake) would otherwise keep it open forever.
+ */
+const NOISE_HANDSHAKE_MS = 15_000;
 /** Give up on a pipeline that produced no audio at all (device wedged mid-stream). */
 const PIPELINE_TIMEOUT_MS = 30_000;
 /** How long we wait for the device to report that it finished playing before forcing it back to idle. */
@@ -375,6 +380,8 @@ export interface EsphomeSatellitesOptions {
     mediaHost?: string;
     /** Silence that ends an utterance, in ms ('' / 0 → the detector default). */
     silenceMs?: number;
+    /** Longest wait for the encrypted handshake, in ms (0 / absent → {@link NOISE_HANDSHAKE_MS}); tests shorten it. */
+    handshakeTimeoutMs?: number;
     log: ioBroker.Logger;
     /**
      * Notified on every satellite state transition (idle/listening/processing/speaking/offline). `host` is the
@@ -679,6 +686,7 @@ class EsphomeConnection {
     private socket: net.Socket | null = null;
     private rx: Bytes = Buffer.alloc(0);
     private pingTimer: NodeJS.Timeout | null = null;
+    private handshakeTimer: NodeJS.Timeout | null = null;
     private reconnectTimer: NodeJS.Timeout | null = null;
     private missedPings = 0;
     private stopping = false;
@@ -797,6 +805,15 @@ class EsphomeConnection {
             this.opts.log.debug(`ESPHome ${this.host}:${this.port} connected${noise ? ' (encrypted)' : ''}`);
             if (noise) {
                 socket.write(noise.start()); // the API handshake follows in onData, once the device answered
+                const ms = this.opts.handshakeTimeoutMs || NOISE_HANDSHAKE_MS;
+                this.handshakeTimer = setTimeout(() => {
+                    this.handshakeTimer = null;
+                    if (this.socket === socket && !noise.ready) {
+                        this.noiseProblem(`no answer to the encrypted handshake within ${ms / 1000} s`);
+                        socket.destroy();
+                    }
+                }, ms);
+                this.handshakeTimer.unref();
             } else {
                 this.handshake();
             }
@@ -849,6 +866,7 @@ class EsphomeConnection {
             clearInterval(this.pingTimer);
             this.pingTimer = null;
         }
+        this.clearHandshakeTimer();
         if (this.reconnectTimer) {
             clearTimeout(this.reconnectTimer);
             this.reconnectTimer = null;
@@ -862,6 +880,23 @@ class EsphomeConnection {
             this.dialogTimer = null;
         }
         this.cancelDialogReopen();
+    }
+
+    private clearHandshakeTimer(): void {
+        if (this.handshakeTimer) {
+            clearTimeout(this.handshakeTimer);
+            this.handshakeTimer = null;
+        }
+    }
+
+    /** A problem of the encrypted transport: a warning the first time, then debug — the reconnect would repeat it forever. */
+    private noiseProblem(error: string): void {
+        if (error !== this.lastNoiseError) {
+            this.lastNoiseError = error;
+            this.opts.log.warn(`ESPHome ${this.host}: ${error}`);
+        } else {
+            this.opts.log.debug(`ESPHome ${this.host}: ${error}`);
+        }
     }
 
     private setOffline(): void {
@@ -906,19 +941,16 @@ class EsphomeConnection {
             }
         } catch (e) {
             const error = (e as Error).message;
-            if (!this.noise) {
-                this.opts.log.error(`ESPHome ${this.deviceName}: ${error}`);
-            } else if (error !== this.lastNoiseError) {
-                // The reconnect every few seconds would repeat a wrong key forever.
-                this.lastNoiseError = error;
-                this.opts.log.warn(`ESPHome ${this.host}: ${error}`);
+            if (this.noise) {
+                this.noiseProblem(error);
             } else {
-                this.opts.log.debug(`ESPHome ${this.host}: ${error}`);
+                this.opts.log.error(`ESPHome ${this.deviceName}: ${error}`);
             }
             this.socket?.destroy();
             return;
         }
         if (handshakeDone && this.noise) {
+            this.clearHandshakeTimer();
             this.lastNoiseError = '';
             const name = this.noise.serverName;
             this.opts.log.debug(`ESPHome ${this.host}: encrypted session with ${name || 'the device'}`);
@@ -952,8 +984,10 @@ class EsphomeConnection {
         hello.setApiVersionMinor(10);
         this.send(hello);
 
-        // ESPHome takes an API password only over plain text; with encryption the key is the authentication.
-        if (!this.noise) {
+        // ESPHome 2026.1 removed the API password (it authenticates on Hello), but older firmware checks a configured
+        // one over the encrypted API too. Plain text sends it always, as it did before; encrypted only when there is
+        // one, so a device without a password gets nothing it does not expect.
+        if (!this.noise || this.password) {
             const auth = new pb.AuthenticationRequest();
             auth.setPassword(this.password);
             this.send(auth);
