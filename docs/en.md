@@ -849,6 +849,26 @@ speaker offers twelve:
 | `<media player>.{url,transcode}` | `url` plays music from a URL, see below |
 | `<firmware>.{currentVersion,latestVersion,inProgress,progress,install,check}` | `install` and `check` are buttons: `check` makes the device look for a new version now — an `http_request` update looks only at boot and every 6 hours, and until then `latestVersion` shows the old one |
 
+Other devices bring other kinds. A **light** (the LED ring of an Echo Dot or the screen of an Echo Show with
+TECHO5, the LED ring of a Voice PE) becomes a folder `<light>.{on,brightness,color,effect}`:
+
+| State | |
+|---|---|
+| `on` | switches the light |
+| `brightness` | 0–100 %, only for a light that dims; 0 turns it off and keeps the last brightness for the next time |
+| `color` | `#rrggbb`, only for an RGB light |
+| `effect` | one of the light's effects, or `None` |
+
+A brightness, a colour or an effect also turns the light on, as in Home Assistant. A **button** (such as "Dim
+screen") is a state with role `button`: write `true` and the device does it once. The settings dialog shows a slider,
+a colour picker and a button for them.
+
+```js
+setState('assistant.0.satellites.Kueche.controls.screen.brightness', 30);
+setState('assistant.0.satellites.Kueche.controls.led_ring.color', '#ff8000');
+sendTo('assistant.0', 'setControl', { device: 'echo-dot', control: 'led_ring', value: { color: '#00ff00', effect: 'Pulse' } });
+```
+
 Writes are not acknowledged optimistically: the device reports back what it actually took, and that is
 what the state shows. A number outside the device's range is clamped to it rather than rejected, and a
 value a `select` does not offer is refused with a warning naming the valid options. A `text` entity

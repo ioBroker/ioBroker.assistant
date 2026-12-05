@@ -19,8 +19,25 @@ Langfristig sollen auch TTS/STT-Engines, Satelliten-Audio und Wake-Word hier hin
 Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`).
 
 **Fertig:**
-- **ESPHome-Satelliten finden + IP nachführen** (Nutzerwunsch 2026-12-04, in `main` gemergt 2026-12-04, nicht
-  released, nicht live). `src/lib/voice/esphomeDiscovery.ts`: `browseEsphome` (multicast-dns, jetzt direkte
+- **Licht und Knöpfe der ESPHome-Satelliten** (Nutzerwunsch 2026-12-05: Lautstärke, LED, Display über ioBroker; TECHO5
+  hat LED-Ring, `light.<node>_screen`, `switch …_screen_power`, Buttons „Dim screen“; released als 1.18.0 am 2026-12-05, nicht am Gerät).
+  `esphomeEntities.ts`: Arten `light` (`supportsBrightness`/`supportsColor` aus den Farbmodi = Bitmaske, Bit 2 =
+  Helligkeit, 32 = RGB; `effects` ohne „None“) und `button` (ohne State-Nachricht, `stateMessage`/`readState` optional).
+  `LightValue {on, brightness 0–100, color, effect}` — `color` = rgb × `color_brightness`, also wie geschrieben
+  (`#804000` bleibt `#804000`, das Gerät normalisiert auf `#ff8000`). `lightCommand`: Skalar = an/aus, Objekt =
+  beliebige Teile; Helligkeit > 0, Farbe oder Effekt schalten an (wie HA), 0 % / Schwarz aus (ohne Helligkeit 0 zu
+  senden), explizites `on` gewinnt; Farbe wie HA: rgb auf den hellsten Kanal normiert + `color_brightness`.
+  `main.ts`: Ordner `controls.<licht>.{on (switch.light), brightness (level.dimmer, %), color (level.color.rgb),
+  effect (states, per extendObject)}`, nur was das Licht kann; Button = State `role:'button'`, `read:false`, true →
+  `ButtonCommandRequest`, ack nach dem Senden (das Gerät meldet nichts). GUI-Dialog: Licht-Reihenfolge
+  (`LIGHT_ORDER`), Farbe per `<input type="color">` (300 ms entprellt, Entwurf bis zur Gerätemeldung).
+  ⚠️ **Gefunden dabei:** `google-protobuf` 4.0.3 hat `readPackedEnum` & Co. nicht mehr (nur `readPackable…Into`),
+  der erzeugte `api_pb.js` von `@2colors` ruft sie auf → jede Nachricht mit gepackter Liste scheiterte beim Dekodieren
+  und wurde still übersprungen (Lichtankündigung, Klima, Bluetooth, `ExecuteServiceArgument`). `esphomeProto.ts`
+  `restorePackedReaders()` setzt die alten Namen auf Basis der neuen wieder ein. Tests: `esphome.test.js` (Fake-Gerät
+  `lights:true` mit Bildschirm 70, LED-Ring 71, Button 72). main-Routing ohne Test/Harness.
+- **ESPHome-Satelliten finden + IP nachführen** (Nutzerwunsch 2026-12-04, PR #58, released als **1.17.0**
+  am 2026-12-04, nicht live). `src/lib/voice/esphomeDiscovery.ts`: `browseEsphome` (multicast-dns, jetzt direkte
   Abhängigkeit; PTR `_esphomelib._tcp.local` bei 0 und 1 s, fehlende SRV/TXT/A einzeln nachgefragt, Adresse = A-Record,
   sonst Absender; TXT: `mac`, `friendly_name`, `api_encryption` = Schlüssel nötig / `api_encryption_supported`) — die
   `Discovery` von `@2colors` nicht nehmen (`typeof x === undefined` → Absender-Adresse kommt nie an, TXT per
@@ -43,7 +60,7 @@ Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`
   reTerminal (ESP32, ESPHome 2026.11.0, `voice:false`) gefunden; ThirdReality antwortet nach 250–530 ms; main per
   Wegwerf-Harness (sendTo, Umzug 192.168.1.77 → .195 schreibt Objekt + Zeile, alles online = keine Suche). GUI nicht
   im Admin geöffnet. Test: `esphomeDiscovery.test.js`.
-- **ESPHome mit verschlüsselter API (Noise)** (Issue #54, TECHO5 auf Echo Dot 2; PR #56, nicht released, nicht am
+- **ESPHome mit verschlüsselter API (Noise)** (Issue #54, TECHO5 auf Echo Dot 2; PR #56, released mit 1.17.0, nicht am
   Gerät). `src/lib/voice/esphomeNoise.ts` `NoiseClient`: `Noise_NNpsk0_25519_ChaChaPoly_SHA256`, Prolog
   `NoiseAPIInit\0\0`, nur `node:crypto`; Spalte `encryptionKey` in `esphomeDevices` (base64, 32 Bytes,
   `parseNoiseKey`). Gegen **noise-c** (`@richardhopton/noise-c.wasm`, liegt in node_modules) als Responder

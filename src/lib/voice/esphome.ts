@@ -1309,7 +1309,11 @@ class EsphomeConnection {
                 ? ` (one of: ${entity.options.join(', ')})`
                 : entity?.kind === 'text'
                   ? ` (${entity.minLength || 0}–${entity.maxLength ?? '∞'} bytes${entity.pattern ? `, pattern ${entity.pattern}` : ''})`
-                  : '';
+                  : entity?.kind === 'light'
+                    ? ` (on/off${entity.supportsBrightness ? ', brightness 0–100' : ''}${
+                          entity.supportsColor ? ', color #rrggbb' : ''
+                      }${entity.effects?.length ? `, effect: None, ${entity.effects.join(', ')}` : ''})`
+                    : '';
             this.opts.log.warn(
                 entity
                     ? `ESPHome ${this.deviceName}: ${JSON.stringify(value)} is not a value "${objectId}" accepts${options}`

@@ -165,7 +165,9 @@ import {
 } from './lib/voice/wakeWordLanguage';
 import {
     MEDIA_COMMANDS,
+    NO_EFFECT,
     type EsphomeEntity,
+    type LightValue,
     type MediaPlayerValue,
     type UpdateInfo,
 } from './lib/voice/esphomeEntities';
@@ -2340,6 +2342,58 @@ class Assistant extends Adapter {
                 await this.ensureState(`${id}.check`, 'Check for an update now', 'boolean', 'button', true);
                 this.subscribeStates(`${id}.install`);
                 this.subscribeStates(`${id}.check`);
+            } else if (entity.kind === 'light') {
+                // An LED ring or a screen's backlight: on/off, and whatever else the light can do.
+                await this.setObjectNotExistsAsync(id, { type: 'channel', common: { name }, native: {} });
+                await this.ensureState(`${id}.on`, 'On', 'boolean', 'switch.light', true);
+                this.subscribeStates(`${id}.on`);
+                if (entity.supportsBrightness) {
+                    await this.setObjectNotExistsAsync(`${id}.brightness`, {
+                        type: 'state',
+                        common: {
+                            name: 'Brightness (0 = off)',
+                            type: 'number',
+                            role: 'level.dimmer',
+                            read: true,
+                            write: true,
+                            min: 0,
+                            max: 100,
+                            step: 1,
+                            unit: '%',
+                        },
+                        native: {},
+                    });
+                    this.subscribeStates(`${id}.brightness`);
+                }
+                if (entity.supportsColor) {
+                    await this.ensureState(`${id}.color`, 'Colour (#rrggbb)', 'string', 'level.color.rgb', true);
+                    this.subscribeStates(`${id}.color`);
+                }
+                if (entity.effects?.length) {
+                    // extend, not "not exists": a firmware update may bring other effects
+                    await this.extendObjectAsync(`${id}.effect`, {
+                        type: 'state',
+                        common: {
+                            name: 'Effect',
+                            type: 'string',
+                            role: 'text',
+                            read: true,
+                            write: true,
+                            def: NO_EFFECT,
+                            states: Object.fromEntries([NO_EFFECT, ...entity.effects].map(e => [e, e])),
+                        },
+                        native: {},
+                    });
+                    this.subscribeStates(`${id}.effect`);
+                }
+            } else if (entity.kind === 'button') {
+                // A one-shot action of the device (dim the screen, show the screensaver); it reports no state.
+                await this.setObjectNotExistsAsync(id, {
+                    type: 'state',
+                    common: { name, type: 'boolean', role: 'button', read: false, write: true, def: false },
+                    native: {},
+                });
+                this.subscribeStates(id);
             } else if (entity.kind === 'event') {
                 await this.setObjectNotExistsAsync(id, {
                     type: 'state',
@@ -2494,6 +2548,20 @@ class Assistant extends Adapter {
             await this.setStateAsync(`${base}.latestVersion`, { val: v.latestVersion, ack: true });
             await this.setStateAsync(`${base}.inProgress`, { val: v.inProgress, ack: true });
             await this.setStateAsync(`${base}.progress`, { val: v.progress, ack: true });
+        } else if (entity.kind === 'light') {
+            const v = entity.value as LightValue;
+            await this.setStateAsync(`${base}.on`, { val: v.on, ack: true });
+            if (entity.supportsBrightness) {
+                await this.setStateAsync(`${base}.brightness`, { val: v.brightness, ack: true });
+            }
+            if (entity.supportsColor) {
+                await this.setStateAsync(`${base}.color`, { val: v.color, ack: true });
+            }
+            if (entity.effects?.length) {
+                await this.setStateAsync(`${base}.effect`, { val: v.effect, ack: true });
+            }
+        } else if (entity.kind === 'button') {
+            return; // has no state
         } else {
             let val = entity.value as ioBroker.StateValue;
             // The device says how many decimals of a measurement mean something; the rest is noise.
@@ -2523,7 +2591,19 @@ class Assistant extends Adapter {
         // Compound entities address a leaf: `<objectId>.volume`, `<objectId>.install`, …
         const [objectId, leaf] = path.split('.');
         let payload: unknown = value;
-        if (leaf === 'install' || leaf === 'check') {
+        if (!leaf && this.esphome.entities(device).some(e => e.objectId === objectId && e.kind === 'button')) {
+            if (!value) {
+                return; // button released
+            }
+            // The device reports nothing back for a button: acked once it was told
+            if (this.esphome.setEntity(device, objectId, true)) {
+                this.setStateAsync(`satellites.${satId}.controls.${path}`, { val: true, ack: true }).catch(() => {});
+            }
+            return;
+        }
+        if (leaf === 'on' || leaf === 'brightness' || leaf === 'color' || leaf === 'effect') {
+            payload = { [leaf]: value }; // a light
+        } else if (leaf === 'install' || leaf === 'check') {
             if (!value) {
                 return; // button released
             }

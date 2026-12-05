@@ -149,6 +149,18 @@ function leafOf(prop: string): string {
 /** Order of a firmware update's rows: what is installed, what is available, the buttons, the progress. */
 const UPDATE_ORDER = ['currentVersion', 'latestVersion', 'check', 'install', 'progress'];
 
+/** Order of a light's rows: on/off first, then what else it can do. */
+const LIGHT_ORDER = ['on', 'brightness', 'color', 'effect'];
+
+/** The rows of a group in a sensible order: a light's as in {@link LIGHT_ORDER}, anything else by name. */
+function sortLeaves(propsInGroup: string[]): string[] {
+    const rank = (prop: string): number => {
+        const i = LIGHT_ORDER.indexOf(leafOf(prop));
+        return i < 0 ? LIGHT_ORDER.length : i;
+    };
+    return [...propsInGroup].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+}
+
 /** A firmware update entity: the channel the adapter builds with the versions, the progress and the button. */
 function isUpdateGroup(propsInGroup: string[]): boolean {
     const leaves = propsInGroup.map(leafOf);
@@ -391,6 +403,23 @@ export default function SatelliteSettingsDialog(props: SatelliteSettingsProps): 
             });
     }
 
+    // ── the colour of a light ───────────────────────────────────────────────
+    // The picker reports every step of a drag; the device only gets the colour the drag rested on.
+    const [colorDrafts, setColorDrafts] = React.useState<Record<string, string>>({});
+    const colorTimers = React.useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+    const reportedColors = Object.keys(objects)
+        .filter(prop => objects[prop]?.common?.role === 'level.color.rgb')
+        .map(prop => String(values[prop] ?? ''))
+        .join('|');
+    // What the device reports replaces what the picker still shows.
+    React.useEffect(() => setColorDrafts({}), [reportedColors]);
+    React.useEffect(() => () => Object.values(colorTimers.current).forEach(timer => clearTimeout(timer)), []);
+    const pickColor = (prop: string, color: string): void => {
+        setColorDrafts(drafts => ({ ...drafts, [prop]: color }));
+        clearTimeout(colorTimers.current[prop]);
+        colorTimers.current[prop] = setTimeout(() => onWrite(prop, color), 300);
+    };
+
     // ── controls, grouped so the compound ones stay together ────────────────
     const controlProps = Object.keys(objects).sort();
     /** `controls.<objectId>` (scalar) or `controls.<objectId>.<leaf>` (media player, firmware). */
@@ -517,6 +546,32 @@ export default function SatelliteSettingsDialog(props: SatelliteSettingsProps): 
                         }}
                         valueLabelDisplay="auto"
                         valueLabelFormat={v => formatNumber(v, step)}
+                    />
+                </Box>
+            );
+        }
+
+        // The colour of a light (an LED ring): the browser's own colour picker.
+        if (common.role === 'level.color.rgb') {
+            const reported = typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff';
+            return (
+                <Box
+                    key={prop}
+                    sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+                >
+                    <Typography variant="body2">{label}</Typography>
+                    <input
+                        type="color"
+                        value={colorDrafts[prop] ?? reported}
+                        onChange={e => pickColor(prop, e.target.value)}
+                        style={{
+                            width: 48,
+                            height: 28,
+                            padding: 0,
+                            border: 'none',
+                            background: 'none',
+                            cursor: 'pointer',
+                        }}
                     />
                 </Box>
             );
@@ -798,7 +853,7 @@ export default function SatelliteSettingsDialog(props: SatelliteSettingsProps): 
                                 ) : null}
                                 {isUpdateGroup(propsInGroup)
                                     ? renderUpdateGroup(group, propsInGroup)
-                                    : propsInGroup.map(renderControl)}
+                                    : sortLeaves(propsInGroup).map(renderControl)}
                             </Box>
                         ))}
 

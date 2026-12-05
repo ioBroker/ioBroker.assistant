@@ -237,6 +237,9 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (@GermanBluefox) ESPHome satellites: lights (LED ring, screen backlight, e.g. TECHO5) and buttons of a device appear under `satellites.<id>.controls` and in its settings dialog: on/off, brightness, colour, effect; a button is pressed by writing `true`. The colour modes of a light could not be read before (google-protobuf 4 lacks `readPackedEnum`, which the generated ESPHome code calls)
+
 ### 1.17.0 (2026-12-04)
 * (@GermanBluefox) ESPHome satellites with an encrypted API (Noise, `api: encryption: key:`, e.g. TECHO5 on an Echo Dot 2) can connect: new column "Encryption key" in the ESPHome device table (#54)
 * (@GermanBluefox) Piper: the voices come from the tag `v1.0.0` of rhasspy/piper-voices. On `main` German `thorsten` and four other default voices are now in the format of Piper 1.5, and the bundled Piper crashed on them ("Phonemes must be one codepoint"); such a stored voice is replaced at the next start (#55)

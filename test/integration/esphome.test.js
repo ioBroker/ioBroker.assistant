@@ -487,6 +487,8 @@ test('media server serves registered files until they are removed, and nothing e
  * @param formats `supported_formats` of a media player, as [format, sampleRate, channels, purpose]; null = no player
  * @param stopAfterVadEndMs ask to stop (`VoiceAssistantRequest{start:false}`) this long after STT_VAD_END
  * @param screen a device with a screen: yes/no buttons (event `confirm_answer`) and a select `display_language`
+ * @param lights like TECHO5: a screen backlight that only dims (`screen`), an RGB LED ring with effects (`led_ring`)
+ *        and a button (`dim_screen`); the lights answer a command like ESPHome's `LightCall`
  */
 function fakeDevice({
     speechMs = 600,
@@ -498,6 +500,7 @@ function fakeDevice({
     formats = null,
     stopAfterVadEndMs = 0,
     screen = false,
+    lights = false,
     // longer streams than this are a server that never stops the microphone
     maxStreamMs = 10000,
 }) {
@@ -514,6 +517,11 @@ function fakeDevice({
         activeWakeWords: [...wakeWords],
         setConfigCalls: [],
         commands: [],
+        /** What each light of `lights` shows now, by key. */
+        lights: {
+            70: { on: true, brightness: 0.8, red: 1, green: 1, blue: 1, colorBrightness: 1, effect: 'None' },
+            71: { on: false, brightness: 1, red: 0, green: 0, blue: 1, colorBrightness: 1, effect: 'None' },
+        },
         timerEvents: [],
         announces: [],
         // Custom wake words: what the last configuration request offered, what was downloaded (and is
@@ -629,6 +637,20 @@ function fakeDevice({
             m.setKey(key);
             m.setState(value);
             m.setMissingState(false);
+            send(m);
+        };
+        const sendLightState = key => {
+            const l = state.lights[key];
+            const m = new pb.LightStateResponse();
+            m.setKey(key);
+            m.setState(l.on);
+            m.setBrightness(l.brightness);
+            m.setColorBrightness(l.colorBrightness);
+            m.setRed(l.red);
+            m.setGreen(l.green);
+            m.setBlue(l.blue);
+            m.setEffect(l.effect);
+            m.setColorMode(key === 71 ? 35 : 3);
             send(m);
         };
         const sendSelectState = (key, value) => {
@@ -769,6 +791,26 @@ function fakeDevice({
                 firmware.setName('Firmware');
                 send(firmware);
             }
+            if (lights) {
+                const backlight = new pb.ListEntitiesLightResponse();
+                backlight.setObjectId('screen');
+                backlight.setKey(70);
+                backlight.setName('Screen');
+                backlight.setSupportedColorModesList([3]); // COLOR_MODE_BRIGHTNESS
+                send(backlight);
+                const ring = new pb.ListEntitiesLightResponse();
+                ring.setObjectId('led_ring');
+                ring.setKey(71);
+                ring.setName('LED Ring');
+                ring.setSupportedColorModesList([35]); // COLOR_MODE_RGB
+                ring.setEffectsList(['Rainbow', 'Pulse']);
+                send(ring);
+                const dim = new pb.ListEntitiesButtonResponse();
+                dim.setObjectId('dim_screen');
+                dim.setKey(72);
+                dim.setName('Dim screen');
+                send(dim);
+            }
             send(new pb.ListEntitiesDoneResponse());
             // Like the real device: the current values follow the announcements.
             sendSwitchState(1, false);
@@ -781,6 +823,10 @@ function fakeDevice({
                 sendTextState(53, '');
                 sendTextState(54, '1234');
                 sendUpdateState('1.0.0');
+            }
+            if (lights) {
+                sendLightState(70);
+                sendLightState(71);
             }
         };
         const sendTextState = (key, value) => {
@@ -850,6 +896,34 @@ function fakeDevice({
                       ? message.getCommand()
                       : message.getVolume();
                 state.commands.push({ kind: 'mediaPlayer', key: message.getKey(), value });
+            } else if (name === 'LightCommandRequest') {
+                const key = message.getKey();
+                const command = { kind: 'light', key };
+                const light = state.lights[key];
+                if (message.getHasState()) {
+                    command.on = message.getState();
+                    light.on = command.on;
+                }
+                if (message.getHasBrightness()) {
+                    command.brightness = message.getBrightness();
+                    light.brightness = command.brightness;
+                }
+                if (message.getHasRgb()) {
+                    command.rgb = [message.getRed(), message.getGreen(), message.getBlue()];
+                    [light.red, light.green, light.blue] = command.rgb;
+                }
+                if (message.getHasColorBrightness()) {
+                    command.colorBrightness = message.getColorBrightness();
+                    light.colorBrightness = command.colorBrightness;
+                }
+                if (message.getHasEffect()) {
+                    command.effect = message.getEffect();
+                    light.effect = command.effect;
+                }
+                state.commands.push(command);
+                sendLightState(key);
+            } else if (name === 'ButtonCommandRequest') {
+                state.commands.push({ kind: 'button', key: message.getKey() });
             } else if (name === 'UpdateCommandRequest') {
                 state.commands.push({ kind: 'update', key: message.getKey(), value: message.getCommand() });
                 if (message.getCommand() === 2) {
@@ -2180,6 +2254,101 @@ test('a firmware update entity can be asked to check for a new version now', asy
         'UpdateCommandRequest with UPDATE_COMMAND_CHECK',
     );
     assert.equal(latest(), '1.1.0', 'the device reports what the check found');
+});
+
+test('lights and buttons are announced with what they can do', async t => {
+    const { satellites, name } = await connectedSatellite(t, { lights: true });
+    const entity = id => satellites.entities(name).find(e => e.objectId === id);
+
+    const screen = entity('screen');
+    assert.equal(screen.kind, 'light');
+    assert.equal(screen.supportsBrightness, true);
+    assert.equal(screen.supportsColor, false, 'COLOR_MODE_BRIGHTNESS has no RGB');
+    assert.deepEqual(screen.effects, []);
+    assert.deepEqual(screen.value, { on: true, brightness: 80, color: '#ffffff', effect: 'None' });
+
+    const ring = entity('led_ring');
+    assert.equal(ring.supportsBrightness, true, 'COLOR_MODE_RGB dims too');
+    assert.equal(ring.supportsColor, true);
+    assert.deepEqual(ring.effects, ['Rainbow', 'Pulse']);
+    assert.deepEqual(ring.value, { on: false, brightness: 100, color: '#0000ff', effect: 'None' });
+
+    const dim = entity('dim_screen');
+    assert.equal(dim.kind, 'button');
+    assert.equal(dim.writable, true);
+    assert.equal(dim.value, undefined, 'a button has no state');
+});
+
+test('a light is switched, dimmed, coloured and given an effect the way Home Assistant does it', async t => {
+    const { device, satellites, name } = await connectedSatellite(t, { lights: true });
+    const set = (id, value) => satellites.setEntity(name, id, value);
+
+    assert.equal(set('screen', false), true);
+    assert.equal(set('screen', { brightness: 50 }), true, 'a brightness turns the screen on');
+    assert.equal(set('screen', { brightness: 0 }), true, '0 % is off, not a brightness');
+    assert.equal(set('screen', { brightness: 150 }), true, 'clamped to 100 %');
+    assert.equal(set('screen', { color: '#ff0000' }), false, 'the backlight has no colour');
+    assert.equal(set('screen', { effect: 'Rainbow' }), false, 'nor effects');
+    assert.equal(set('screen', { brightness: 'hell' }), false);
+    assert.equal(set('screen', {}), false, 'nothing to do is no command');
+
+    assert.equal(set('led_ring', { color: '#804000' }), true);
+    assert.equal(set('led_ring', { effect: 'rainbow' }), true, 'in any case, sent in the device spelling');
+    assert.equal(set('led_ring', { effect: '' }), true, 'empty = no effect');
+    assert.equal(set('led_ring', { effect: 'Disco' }), false);
+    assert.equal(set('led_ring', { color: 'red' }), false, 'only #rrggbb / #rgb');
+    assert.equal(set('led_ring', { brightness: 30, on: false }), true, 'an explicit on wins');
+    assert.equal(set('led_ring', { color: '#000' }), true, 'black is off');
+    await sleep(400);
+
+    const commands = device.commands.filter(c => c.kind === 'light');
+    // the protobuf floats are 32 bit: 0.3 comes back as 0.30000001192092896
+    const round = c => ({
+        ...c,
+        ...(c.brightness !== undefined ? { brightness: Math.round(c.brightness * 1000) / 1000 } : {}),
+        ...(c.rgb ? { rgb: c.rgb.map(v => Math.round(v * 1000) / 1000) } : {}),
+        ...(c.colorBrightness !== undefined ? { colorBrightness: Math.round(c.colorBrightness * 1000) / 1000 } : {}),
+    });
+    assert.deepEqual(commands.map(round), [
+        { kind: 'light', key: 70, on: false },
+        { kind: 'light', key: 70, on: true, brightness: 0.5 },
+        { kind: 'light', key: 70, on: false },
+        { kind: 'light', key: 70, on: true, brightness: 1 },
+        // normalised to the brightest channel, its brightness apart — as Home Assistant sends a colour
+        { kind: 'light', key: 71, on: true, rgb: [1, 0.5, 0], colorBrightness: 0.502 },
+        { kind: 'light', key: 71, on: true, effect: 'Rainbow' },
+        { kind: 'light', key: 71, effect: 'None' },
+        { kind: 'light', key: 71, on: false, brightness: 0.3 },
+        { kind: 'light', key: 71, on: false },
+    ]);
+    const ring = satellites.entities(name).find(e => e.objectId === 'led_ring').value;
+    // the device keeps the colour normalised (1, 0.5, 0) and its brightness apart (0.502): read back as written
+    assert.deepEqual(ring, { on: false, brightness: 30, color: '#804000', effect: 'None' }, 'what the device echoed');
+});
+
+test('a button is pressed by true and never by false', async t => {
+    const { device, satellites, name } = await connectedSatellite(t, { lights: true });
+    assert.equal(satellites.setEntity(name, 'dim_screen', true), true);
+    assert.equal(satellites.setEntity(name, 'dim_screen', undefined), true, 'setControl without a value presses');
+    assert.equal(satellites.setEntity(name, 'dim_screen', false), false);
+    await sleep(300);
+    assert.deepEqual(
+        device.commands.filter(c => c.kind === 'button'),
+        [
+            { kind: 'button', key: 72 },
+            { kind: 'button', key: 72 },
+        ],
+    );
+});
+
+test('colours are read as #rrggbb or #rgb', () => {
+    const { parseColor } = require('../../build/lib/voice/esphomeEntities.js');
+    assert.deepEqual(parseColor('#ff8000'), [255, 128, 0]);
+    assert.deepEqual(parseColor('FF8000'), [255, 128, 0]);
+    assert.deepEqual(parseColor(' #f80 '), [255, 136, 0]);
+    assert.equal(parseColor('red'), null);
+    assert.equal(parseColor('#ff80'), null);
+    assert.equal(parseColor(0xff8000), null);
 });
 
 test('a URL plays on the media player as music, not as an announcement', async t => {

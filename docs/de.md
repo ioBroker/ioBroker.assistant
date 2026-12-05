@@ -876,6 +876,26 @@ geändert werden muss. Ein ThirdReality-Lautsprecher bietet zwölf:
 | `<media player>.{url,transcode}`                                        | `url` spielt Musik von einer URL, siehe unten                                                      |
 | `<firmware>.{currentVersion,latestVersion,inProgress,progress,install,check}` | `install` und `check` sind Buttons: `check` lässt das Gerät sofort nach einer neuen Version suchen — ein `http_request`-Update schaut nur beim Start und alle 6 Stunden, bis dahin zeigt `latestVersion` die alte |
 
+Andere Geräte bringen andere Arten mit. Ein **Licht** (der LED-Ring eines Echo Dot oder der Bildschirm eines Echo
+Show mit TECHO5, der LED-Ring einer Voice PE) wird ein Ordner `<licht>.{on,brightness,color,effect}`:
+
+| State | |
+|---|---|
+| `on` | schaltet das Licht |
+| `brightness` | 0–100 %, nur bei einem dimmbaren Licht; 0 schaltet aus und behält die letzte Helligkeit fürs nächste Mal |
+| `color` | `#rrggbb`, nur bei einem RGB-Licht |
+| `effect` | einer der Effekte des Lichts, oder `None` |
+
+Eine Helligkeit, eine Farbe oder ein Effekt schaltet das Licht auch ein, wie in Home Assistant. Ein **Button** (etwa
+„Dim screen“) ist ein State mit der Rolle `button`: `true` schreiben, und das Gerät führt ihn einmal aus. Im
+Einstellungsfenster gibt es dafür Schieberegler, Farbwähler und Knopf.
+
+```js
+setState('assistant.0.satellites.Kueche.controls.screen.brightness', 30);
+setState('assistant.0.satellites.Kueche.controls.led_ring.color', '#ff8000');
+sendTo('assistant.0', 'setControl', { device: 'echo-dot', control: 'led_ring', value: { color: '#00ff00', effect: 'Pulse' } });
+```
+
 Schreibvorgänge werden **nicht** optimistisch bestätigt: das Gerät meldet zurück, was es tatsächlich
 übernommen hat, und genau das steht im State. Eine Zahl außerhalb des Geräte-Bereichs wird darauf
 geklemmt statt verworfen; ein Wert, den ein `select` nicht kennt, wird mit einer Warnung samt gültiger

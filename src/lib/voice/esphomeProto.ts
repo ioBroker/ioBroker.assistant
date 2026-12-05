@@ -99,6 +99,25 @@ export interface UpdateCommandRequest extends PbMessage {
     setKey(value: number): void;
     setCommand(value: number): void;
 }
+/** Every field has its own `has_…` flag: only what is flagged changes on the device. */
+export interface LightCommandRequest extends PbMessage {
+    setKey(value: number): void;
+    setHasState(value: boolean): void;
+    setState(value: boolean): void;
+    setHasBrightness(value: boolean): void;
+    setBrightness(value: number): void;
+    setHasColorBrightness(value: boolean): void;
+    setColorBrightness(value: number): void;
+    setHasRgb(value: boolean): void;
+    setRed(value: number): void;
+    setGreen(value: number): void;
+    setBlue(value: number): void;
+    setHasEffect(value: boolean): void;
+    setEffect(value: string): void;
+}
+export interface ButtonCommandRequest extends PbMessage {
+    setKey(value: number): void;
+}
 export interface MediaPlayerCommandRequest extends PbMessage {
     setKey(value: number): void;
     setHasCommand(value: boolean): void;
@@ -183,6 +202,8 @@ interface ApiPb {
     SelectCommandRequest: Ctor<SelectCommandRequest>;
     TextCommandRequest: Ctor<TextCommandRequest>;
     UpdateCommandRequest: Ctor<UpdateCommandRequest>;
+    LightCommandRequest: Ctor<LightCommandRequest>;
+    ButtonCommandRequest: Ctor<ButtonCommandRequest>;
     MediaPlayerCommandRequest: Ctor<MediaPlayerCommandRequest>;
     VoiceAssistantResponse: Ctor<VoiceAssistantResponseMsg>;
     VoiceAssistantEventResponse: Ctor<VoiceAssistantEventResponse>;
@@ -199,6 +220,35 @@ interface ApiPb {
 const API_PB_MODULE = '@2colors/esphome-native-api/lib/protoc/api_pb';
 
 export const pb = require(API_PB_MODULE) as ApiPb;
+
+/**
+ * The generated `api_pb.js` reads a packed repeated field with `reader.readPackedEnum()` and its siblings, which
+ * google-protobuf 4 (the version `@2colors/esphome-native-api` asks for) replaced by `readPackable…Into(list)`. Every
+ * message with such a field failed to decode ("reader.readPackedEnum is not a function") and was skipped — the
+ * colour modes of a light, the modes of a climate entity. The old names are put back on the reader the generated code
+ * uses, built on the new ones (which read a packed and an unpacked field alike).
+ */
+function restorePackedReaders(): void {
+    const jspbPath = require.resolve('google-protobuf', { paths: [path.dirname(require.resolve(API_PB_MODULE))] });
+    const reader = (require(jspbPath) as { BinaryReader?: { prototype: Record<string, unknown> } }).BinaryReader
+        ?.prototype;
+    if (!reader) {
+        return;
+    }
+    for (const name of Object.getOwnPropertyNames(reader)) {
+        const into = /^readPackable(\w+)Into$/.exec(name);
+        const read = reader[name];
+        if (!into || typeof read !== 'function' || typeof reader[`readPacked${into[1]}`] === 'function') {
+            continue;
+        }
+        reader[`readPacked${into[1]}`] = function (this: unknown): unknown[] {
+            const list: unknown[] = [];
+            (read as (this: unknown, list: unknown[]) => void).call(this, list);
+            return list;
+        };
+    }
+}
+restorePackedReaders();
 
 // ── message registry, built from the shipped api.proto ──────────────────────────────────────────────
 

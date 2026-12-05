@@ -9,8 +9,9 @@
  * This is deliberately driven by {@link KINDS} rather than by the object ids of any one product: a
  * ThirdReality speaker offers microphone gain, noise suppression and two wake-word sensitivities, a Home
  * Assistant Voice PE offers a different set, and both work without a change here. Only entity kinds a
- * voice satellite can plausibly carry are handled; lights, covers and the rest of the ESPHome zoo are
- * ignored, because this adapter drives speakers, not a general ESPHome bridge.
+ * voice satellite can plausibly carry are handled — lights for its LED ring or screen backlight, buttons
+ * for one-shot actions; covers, fans, climate and the rest of the ESPHome zoo are ignored, because this
+ * adapter drives speakers, not a general ESPHome bridge.
  */
 import { pb, type PbMessage } from './esphomeProto';
 import type { MediaFormat } from './replyFormat';
@@ -24,6 +25,8 @@ export type EntityKind =
     | 'event'
     | 'update'
     | 'mediaPlayer'
+    | 'light'
+    | 'button'
     | 'sensor'
     | 'binarySensor'
     | 'textSensor';
@@ -66,12 +69,39 @@ export interface EsphomeEntity {
     supportsPause?: boolean;
     /** mediaPlayer: the audio formats it plays (empty on devices that do not say). */
     formats?: MediaFormat[];
-    /** Last value the device reported; undefined until the first state message. */
+    /** light: whether it dims (a screen backlight does, a plain status LED may not). */
+    supportsBrightness?: boolean;
+    /** light: whether it takes a colour (an RGB LED ring). */
+    supportsColor?: boolean;
+    /** light: the effects it knows besides {@link NO_EFFECT} (may be empty). */
+    effects?: string[];
+    /** Last value the device reported; undefined until the first state message (a button never has one). */
     value?: EntityValue;
 }
 
-/** A value as it travels to and from ioBroker. `update` reports an object, the rest are scalars. */
-export type EntityValue = boolean | number | string | UpdateInfo | MediaPlayerValue;
+/** A value as it travels to and from ioBroker. `update`, `mediaPlayer` and `light` report an object, the rest scalars. */
+export type EntityValue = boolean | number | string | UpdateInfo | MediaPlayerValue | LightValue;
+
+export interface LightValue {
+    on: boolean;
+    /** 0–100 %. The device keeps it while the light is off — it is what the light comes back on with. */
+    brightness: number;
+    /**
+     * `#rrggbb` as written: the colour with its own brightness (`color_brightness`), before the light's dimming
+     * ({@link brightness}) — so `#804000` reads back as `#804000`, not as the `#ff8000` the device normalises it to.
+     * `#ffffff` for a light without colour.
+     */
+    color: string;
+    /** The running effect, {@link NO_EFFECT} for none. */
+    effect: string;
+}
+
+/** What ESPHome calls "no effect" — it is not in a light's effect list, but switches a running effect off. */
+export const NO_EFFECT = 'None';
+
+/** `ColorCapability` bits inside a `ColorMode` value (esphome/components/light/color_mode.h). */
+const CAPABILITY_BRIGHTNESS = 2;
+const CAPABILITY_RGB = 32;
 
 export interface UpdateInfo {
     currentVersion: string;
@@ -125,13 +155,13 @@ interface KindSpec {
     kind: EntityKind;
     /** `ListEntities…Response` message name. */
     listMessage: string;
-    /** `…StateResponse` message name (absent for `event`, which pushes `EventResponse`). */
-    stateMessage: string;
+    /** `…StateResponse` message name (`EventResponse` for `event`; absent for `button`, which has no state). */
+    stateMessage?: string;
     writable: boolean;
     /** Pull the kind-specific announcement fields out. */
     describe?: (msg: unknown) => Partial<EsphomeEntity>;
     /** Read the value out of a state message. */
-    readState: (msg: unknown) => EntityValue | undefined;
+    readState?: (msg: unknown) => EntityValue | undefined;
     /** Build the command message that writes `value`, or null when the value makes no sense. */
     command: (entity: EsphomeEntity, value: unknown) => PbMessage | null;
 }
@@ -162,6 +192,110 @@ function clamp(entity: EsphomeEntity, value: number): number {
     const lo = entity.min ?? Number.NEGATIVE_INFINITY;
     const hi = entity.max ?? Number.POSITIVE_INFINITY;
     return Math.min(hi, Math.max(lo, value));
+}
+
+/** `#rrggbb`, `rrggbb` or `#rgb` as 0–255 channels, or null. */
+export function parseColor(value: unknown): [number, number, number] | null {
+    const hex = typeof value === 'string' ? value.trim().replace(/^#/, '') : '';
+    const full = /^[0-9a-f]{3}$/i.test(hex) ? [...hex].map(c => c + c).join('') : hex;
+    if (!/^[0-9a-f]{6}$/i.test(full)) {
+        return null;
+    }
+    return [0, 2, 4].map(i => parseInt(full.slice(i, i + 2), 16)) as [number, number, number];
+}
+
+/** A light's colour channels (0…1, the brightest at 1) as `#rrggbb`. */
+function toHex(red: number, green: number, blue: number): string {
+    const byte = (c: number): string =>
+        Math.round(Math.min(1, Math.max(0, Number.isFinite(c) ? c : 0)) * 255)
+            .toString(16)
+            .padStart(2, '0');
+    return `#${byte(red)}${byte(green)}${byte(blue)}`;
+}
+
+/** What turns a light on or off: the same values a switch takes. */
+function isOn(value: unknown): boolean {
+    return value === true || value === 'true' || value === 1 || value === '1' || value === 'on';
+}
+
+/**
+ * The command for a light. A scalar switches it on or off; an object `{on, brightness, color, effect}` sets any of
+ * these at once. Like Home Assistant (and ioBroker's dimmer convention), a brightness above 0, a colour or an effect
+ * also turns the light on, brightness 0 and black turn it off; an explicit `on` wins over that. Null for anything the
+ * light cannot do (a colour for a light without one), so the caller warns instead of sending a no-op.
+ */
+function lightCommand(entity: EsphomeEntity, value: unknown): PbMessage | null {
+    const wish = (value && typeof value === 'object' ? value : { on: value }) as {
+        on?: unknown;
+        brightness?: unknown;
+        color?: unknown;
+        effect?: unknown;
+    };
+    const message = new pb.LightCommandRequest();
+    message.setKey(entity.key);
+    let any = false;
+    const turn = (on: boolean): void => {
+        message.setHasState(true);
+        message.setState(on);
+        any = true;
+    };
+
+    if (wish.brightness !== undefined) {
+        const percent = Number(wish.brightness);
+        if (!entity.supportsBrightness || wish.brightness === null || !Number.isFinite(percent)) {
+            return null;
+        }
+        const clamped = Math.min(100, Math.max(0, percent));
+        turn(clamped > 0);
+        if (clamped > 0) {
+            // 0 is "off", not a brightness: the light keeps its last one for the next time it comes on
+            message.setHasBrightness(true);
+            message.setBrightness(clamped / 100);
+        }
+    }
+    if (wish.color !== undefined) {
+        const rgb = entity.supportsColor ? parseColor(wish.color) : null;
+        if (!rgb) {
+            return null;
+        }
+        const max = Math.max(...rgb);
+        if (max === 0) {
+            turn(false);
+        } else {
+            // As Home Assistant sends it: the colour normalised to its brightest channel, how bright the colour
+            // itself is apart from that. The device normalises again, so a dark colour does not come out as black.
+            turn(true);
+            message.setHasRgb(true);
+            message.setRed(rgb[0] / max);
+            message.setGreen(rgb[1] / max);
+            message.setBlue(rgb[2] / max);
+            message.setHasColorBrightness(true);
+            message.setColorBrightness(max / 255);
+        }
+    }
+    if (wish.effect !== undefined) {
+        if (wish.effect !== null && typeof wish.effect !== 'string') {
+            return null;
+        }
+        const wanted = (wish.effect ?? '').trim().toLowerCase();
+        // The device only accepts its own spelling; empty means no effect.
+        const effect = wanted
+            ? [NO_EFFECT, ...(entity.effects || [])].find(e => e.toLowerCase() === wanted)
+            : NO_EFFECT;
+        if (!effect) {
+            return null;
+        }
+        message.setHasEffect(true);
+        message.setEffect(effect);
+        if (effect !== NO_EFFECT) {
+            turn(true);
+        }
+        any = true;
+    }
+    if (wish.on !== undefined) {
+        turn(isOn(wish.on));
+    }
+    return any ? message : null;
 }
 
 const KINDS: KindSpec[] = [
@@ -425,10 +559,71 @@ const KINDS: KindSpec[] = [
             return message;
         },
     },
+    {
+        // An LED ring (Echo Dot with TECHO5, Voice PE) or a screen's backlight (Echo Show with TECHO5).
+        kind: 'light',
+        listMessage: 'ListEntitiesLightResponse',
+        stateMessage: 'LightStateResponse',
+        writable: true,
+        describe: m => {
+            const light = m as {
+                getSupportedColorModesList(): number[];
+                getLegacySupportsBrightness(): boolean;
+                getLegacySupportsRgb(): boolean;
+                getEffectsList(): string[];
+            };
+            // Each colour mode is a set of capabilities; the light can do what any of its modes can.
+            const modes = light.getSupportedColorModesList();
+            return {
+                supportsBrightness:
+                    modes.some(mode => (mode & CAPABILITY_BRIGHTNESS) !== 0) || light.getLegacySupportsBrightness(),
+                supportsColor: modes.some(mode => (mode & CAPABILITY_RGB) !== 0) || light.getLegacySupportsRgb(),
+                effects: light.getEffectsList().filter(e => e && e !== NO_EFFECT),
+            };
+        },
+        readState: m => {
+            const l = m as {
+                getState(): boolean;
+                getBrightness(): number;
+                getColorBrightness(): number;
+                getRed(): number;
+                getGreen(): number;
+                getBlue(): number;
+                getEffect(): string;
+            };
+            const colorBrightness = l.getColorBrightness();
+            return {
+                on: l.getState(),
+                brightness: Math.round(float32(l.getBrightness()) * 100),
+                color: toHex(
+                    l.getRed() * colorBrightness,
+                    l.getGreen() * colorBrightness,
+                    l.getBlue() * colorBrightness,
+                ),
+                effect: l.getEffect() || NO_EFFECT,
+            };
+        },
+        command: lightCommand,
+    },
+    {
+        // A one-shot action of the device ("Dim screen", "Show screensaver", a restart). It has no state.
+        kind: 'button',
+        listMessage: 'ListEntitiesButtonResponse',
+        writable: true,
+        command: (entity, value) => {
+            // `true` presses it; so does a script's setControl without a value. A released button is no press.
+            if (value === false || value === 0 || value === 'false') {
+                return null;
+            }
+            const message = new pb.ButtonCommandRequest();
+            message.setKey(entity.key);
+            return message;
+        },
+    },
 ];
 
 const BY_LIST_MESSAGE = new Map(KINDS.map(k => [k.listMessage, k]));
-const BY_STATE_MESSAGE = new Map(KINDS.map(k => [k.stateMessage, k]));
+const BY_STATE_MESSAGE = new Map(KINDS.flatMap(k => (k.stateMessage ? [[k.stateMessage, k] as const] : [])));
 const BY_KIND = new Map(KINDS.map(k => [k.kind, k]));
 
 /**
@@ -558,7 +753,7 @@ export class EntityRegistry {
         if (!entity) {
             return null;
         }
-        const value = spec.readState(message);
+        const value = spec.readState?.(message);
         if (value === undefined) {
             return null;
         }
