@@ -237,7 +237,7 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 1.18.0 (2026-12-05)
 * (@GermanBluefox) ESPHome satellites: lights (LED ring, screen backlight, e.g. TECHO5) and buttons of a device appear under `satellites.<id>.controls` and in its settings dialog: on/off, brightness, colour, effect; a button is pressed by writing `true`. The colour modes of a light could not be read before (google-protobuf 4 lacks `readPackedEnum`, which the generated ESPHome code calls)
 
 ### 1.17.0 (2026-12-04)
@@ -253,10 +253,6 @@ train it twice.
 
 ### 1.16.1 (2026-11-29)
 * (@GermanBluefox) Gender of the voice: the cloud LLM and pi-agent also get a line right after the question in the language of the answer ("speak of yourself in the feminine form"); the hint in the instructions alone did not hold, and a female Russian voice still said «включил»
-
-### 1.16.0 (2026-11-29)
-* (@GermanBluefox) Gender of the voice: the table "Voice per answer language" has a column "Voice gender", and the assistant speaks of itself in the form of its voice (a female Russian voice says «я сделала», not «я сделал») — in the instructions of the cloud LLM and pi-agent and in the fixed Russian answers
-* (@GermanBluefox) "Automatic" takes the gender from the voice list of Azure and AWS, or from the name of a known voice (OpenAI, Piper, Gemini, ElevenLabs, HeyGen and Kokoro on OpenRouter); the log tells at the start what was found
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
