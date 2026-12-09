@@ -294,5 +294,7 @@
   "Device (empty = active)": "Устройство (пусто = активное)",
   "Satellite": "Спутник",
   "A satellite that stays offline is looked for in the network by its MAC address (mDNS). If it answers under another address — the router gave it a new one —, its row gets that address and the instance restarts. Only for rows with an IP address and satellites that were connected once.": "Спутник, который остаётся офлайн, ищется в сети по MAC-адресу (mDNS). Если он отвечает по другому адресу — роутер выдал ему новый, — его строка получает этот адрес, и экземпляр перезапускается. Только для строк с IP-адресом и спутников, которые уже подключались.",
-  "Follow address changes": "Следить за сменой адреса"
+  "Follow address changes": "Следить за сменой адреса",
+  "Active": "Активен",
+  "Switched off: the adapter does not connect to this satellite until it is switched on again. Its states and settings stay.": "Выключен: адаптер не подключается к этому сателлиту, пока его снова не включат. Его состояния и настройки сохраняются."
 }

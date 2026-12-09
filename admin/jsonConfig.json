@@ -1888,17 +1888,25 @@
                     "lg": 12,
                     "xl": 12,
                     "items": [
-                        { "type": "text", "attr": "ip", "title": "Address (IP or host name)", "width": "20%" },
+                        {
+                            "type": "checkbox",
+                            "attr": "enabled",
+                            "title": "Active",
+                            "tooltip": "Switched off: the adapter does not connect to this satellite until it is switched on again. Its states and settings stay.",
+                            "width": "6%",
+                            "default": true
+                        },
+                        { "type": "text", "attr": "ip", "title": "Address (IP or host name)", "width": "19%" },
                         {
                             "type": "number",
                             "attr": "port",
                             "title": "Port",
-                            "width": "10%",
+                            "width": "8%",
                             "min": 1,
                             "max": 65535,
                             "default": 6053
                         },
-                        { "type": "text", "attr": "room", "title": "Room", "width": "18%" },
+                        { "type": "text", "attr": "room", "title": "Room", "width": "17%" },
                         {
                             "type": "number",
                             "attr": "speechLevel",
@@ -1907,7 +1915,7 @@
                             "min": 10,
                             "max": 5000
                         },
-                        { "type": "text", "attr": "password", "title": "API password (usually empty)", "width": "17%" },
+                        { "type": "text", "attr": "password", "title": "API password (usually empty)", "width": "15%" },
                         {
                             "type": "text",
                             "attr": "encryptionKey",

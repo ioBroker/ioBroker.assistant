@@ -640,6 +640,11 @@ eine andere Adresse gegeben, bekommt seine Zeile die neue (im Log: *answers unde
 Instanz startet neu. Das braucht eine Zeile mit IP-Adresse (ein Hostname folgt von selbst) und einen Satelliten,
 der mindestens einmal verbunden war — daher kommt die MAC.
 
+**Satelliten ausschalten.** In seiner Zeile **Aktiv** abhaken und speichern: Der Adapter verbindet sich nicht mehr
+mit dem Gerät (keine Anfragen, keine Durchsagen, seiner Adresse wird nicht gefolgt), bis der Haken wieder gesetzt
+ist. Seine Datenpunkte unter `satellites.<id>` und seine Einstellungen bleiben; der Reiter Satelliten zeigt ihn
+ausgegraut als *ausgeschaltet*.
+
 Wake-Word, Echo-Unterdrückung und Wiedergabe bleiben auf dem Gerät; der Adapter macht Spracherkennung,
 Antwort und Sprachausgabe. Durchsagen (`tts.text`, `satellites.<id>.tts`, Timer, Wecker) erreichen diese
 Geräte ebenfalls.

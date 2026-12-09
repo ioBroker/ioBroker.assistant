@@ -76,6 +76,7 @@ const STATUS_COLOR: Record<string, 'default' | 'info' | 'warning' | 'success' | 
     processing: 'warning',
     speaking: 'success',
     offline: 'error',
+    disabled: 'default',
 };
 
 const BROADCAST = '__all__';
@@ -372,20 +373,31 @@ export default class SatellitesComponent extends ConfigGeneric<ConfigGenericProp
                         <TableBody>
                             {ids.map(id => {
                                 const s = this.state.sats[id];
+                                // Switched off in the table of ESPHome satellites: offline on purpose, not broken.
+                                const disabled = !s.alive && s.status === 'disabled';
                                 return (
-                                    <TableRow key={id}>
+                                    <TableRow
+                                        key={id}
+                                        sx={disabled ? { '& td': { opacity: 0.6 } } : undefined}
+                                    >
                                         <TableCell sx={{ width: 24 }}>
                                             <Tooltip
                                                 title={
                                                     s.alive
                                                         ? I18n.t('custom_assistant_online')
-                                                        : I18n.t('custom_assistant_offline')
+                                                        : disabled
+                                                          ? I18n.t('custom_assistant_Switched off in the settings')
+                                                          : I18n.t('custom_assistant_offline')
                                                 }
                                             >
                                                 <DotIcon
                                                     sx={{
                                                         fontSize: '0.8rem',
-                                                        color: s.alive ? 'success.main' : 'error.main',
+                                                        color: s.alive
+                                                            ? 'success.main'
+                                                            : disabled
+                                                              ? 'text.disabled'
+                                                              : 'error.main',
                                                     }}
                                                 />
                                             </Tooltip>

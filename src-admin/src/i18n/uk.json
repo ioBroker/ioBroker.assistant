@@ -318,5 +318,7 @@
     "custom_assistant_Search the network for ESPHome satellites": "Шукати супутники ESPHome у мережі",
     "custom_assistant_Searching, about 5 seconds": "Пошук, близько 5 секунд",
     "custom_assistant_Start the instance to search": "Запустіть екземпляр, щоб шукати",
-    "custom_assistant_Voice satellite": "Голосовий супутник"
+    "custom_assistant_Voice satellite": "Голосовий супутник",
+    "custom_assistant_sat_disabled": "вимкнено",
+    "custom_assistant_Switched off in the settings": "Вимкнено в налаштуваннях"
 }

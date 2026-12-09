@@ -237,6 +237,9 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (@GermanBluefox) ESPHome satellites can be switched off for a while: new checkbox "Active" in the ESPHome device table. A satellite switched off is not connected, its states and settings stay, the Satellites tab shows it greyed out
+
 ### 1.18.0 (2026-12-05)
 * (@GermanBluefox) ESPHome satellites: lights (LED ring, screen backlight, e.g. TECHO5) and buttons of a device appear under `satellites.<id>.controls` and in its settings dialog: on/off, brightness, colour, effect; a button is pressed by writing `true`. The colour modes of a light could not be read before (google-protobuf 4 lacks `readPackedEnum`, which the generated ESPHome code calls)
 

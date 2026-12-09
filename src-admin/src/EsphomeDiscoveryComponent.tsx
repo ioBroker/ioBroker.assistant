@@ -48,6 +48,8 @@ interface EsphomeDiscoveryState extends ConfigGenericState {
 
 /** Table row of `esphomeDevices`. */
 interface DeviceRow {
+    /** Checkbox "Active"; rows from before it have none and are on. */
+    enabled?: boolean;
     ip: string;
     port?: number | string;
     room?: string;
@@ -132,6 +134,7 @@ export default class EsphomeDiscoveryComponent extends ConfigGeneric<ConfigGener
     /** A new row in the table of the form; the json-config table only shows it after a forced update. */
     private add(device: Discovered): void {
         const row: DeviceRow = {
+            enabled: true,
             ip: device.address,
             port: device.port,
             room: '',

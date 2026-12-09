@@ -619,6 +619,10 @@ another address, its row gets the new one (the log says *answers under … now (
 restarts. This needs a row with an IP address (a host name follows by itself) and a satellite that was connected
 at least once, because that is where the MAC comes from.
 
+**Switching a satellite off.** Untick **Active** in its row and save: the adapter no longer connects to the
+device (it gets no requests and no announcements, its address is not followed) until it is ticked again. Its
+states under `satellites.<id>` and its settings stay; the Satellites tab shows it greyed out as *switched off*.
+
 Wake word, echo cancellation and playback stay on the device; the adapter does speech recognition, the
 answer and speech synthesis. Announcements (`tts.text`, `satellites.<id>.tts`, timers, alarms) reach
 these devices too.

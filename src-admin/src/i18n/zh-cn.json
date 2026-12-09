@@ -318,5 +318,7 @@
     "custom_assistant_Search the network for ESPHome satellites": "在网络中搜索 ESPHome 卫星",
     "custom_assistant_Searching, about 5 seconds": "正在搜索，大约5秒",
     "custom_assistant_Start the instance to search": "启动实例进行搜索",
-    "custom_assistant_Voice satellite": "语音卫星"
+    "custom_assistant_Voice satellite": "语音卫星",
+    "custom_assistant_sat_disabled": "已关闭",
+    "custom_assistant_Switched off in the settings": "已在设置中关闭"
 }

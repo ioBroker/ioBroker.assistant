@@ -318,5 +318,7 @@
     "custom_assistant_Search the network for ESPHome satellites": "Zoek in het netwerk naar ESPHome-satellieten",
     "custom_assistant_Searching, about 5 seconds": "Zoeken, ongeveer 5 seconden",
     "custom_assistant_Start the instance to search": "Start het exemplaar om te zoeken",
-    "custom_assistant_Voice satellite": "Spraaksatelliet"
+    "custom_assistant_Voice satellite": "Spraaksatelliet",
+    "custom_assistant_sat_disabled": "uitgeschakeld",
+    "custom_assistant_Switched off in the settings": "Uitgeschakeld in de instellingen"
 }
