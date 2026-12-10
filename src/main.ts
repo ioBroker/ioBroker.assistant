@@ -144,6 +144,8 @@ import {
     DEFAULT_PORT as ESPHOME_PORT,
     EsphomeSatellites,
     esphomeAddress,
+    esphomeDeviceEnabled,
+    withEnabledColumn,
     type EsphomeDevice,
     type TimerEvent,
     type WakeWordConfig,
@@ -682,6 +684,8 @@ class Assistant extends Adapter {
     private readonly pending = new PendingQuestions();
     /** Satellite ids whose state objects have already been created (avoid re-creating on every update). */
     private readonly satStatesEnsured = new Set<string>();
+    /** Satellite ids whose `unreach` object exists (see setSatelliteAlive). */
+    private readonly satUnreachEnsured = new Set<string>();
     /** Sanitised satellite state-id → real device name (for the per-satellite `tts` announce state). */
     private readonly satDeviceById = new Map<string, string>();
     /** Satellite ids that already have the wake-word states — only ESPHome devices report any. */
@@ -841,6 +845,12 @@ class Assistant extends Adapter {
         if (voices) {
             this.log.info('The table "voice per answer language" has a drop-down now: its rows got the language code');
             native.ttsVoices = voices as AdapterConfig['ttsVoices'];
+        }
+        // The table of ESPHome satellites has a checkbox "Active": rows from before it are on.
+        const esphomeRows = withEnabledColumn(this.config.esphomeDevices);
+        if (esphomeRows) {
+            this.log.info('The table of ESPHome satellites has a checkbox "Active" now: its rows are switched on');
+            native.esphomeDevices = esphomeRows;
         }
         if (!Object.keys(native).length) {
             return false;
@@ -1127,13 +1137,28 @@ class Assistant extends Adapter {
      */
     private async startEsphome(llmKey: LlmKey | null): Promise<void> {
         const cfg = this.config;
-        const devices = (cfg.esphomeDevices || []).filter(d => d?.ip?.trim());
+        const rows = (cfg.esphomeDevices || []).filter(d => d?.ip?.trim());
         // Rows deleted from the table leave their satellite objects behind otherwise — forever offline in the list.
-        await this.removeStaleEsphomeSatellites(devices).catch(e =>
+        // A row switched off is still a row: its satellite keeps its objects for when it is switched on again.
+        await this.removeStaleEsphomeSatellites(rows).catch(e =>
             this.log.warn(`Could not clean up removed ESPHome satellites: ${(e as Error).message}`),
         );
-        if (!devices.length) {
+        if (!rows.length) {
             this.log.warn('ESPHome satellites are enabled, but no device is configured.');
+            return;
+        }
+        const devices = rows.filter(d => esphomeDeviceEnabled(d));
+        const off = rows.filter(d => !esphomeDeviceEnabled(d));
+        if (off.length) {
+            this.log.info(
+                `ESPHome satellites switched off in the table: ${off.map(d => esphomeAddress(d)).join(', ')}`,
+            );
+        }
+        await this.showSwitchedOffEsphomeSatellites(rows).catch(e =>
+            this.log.debug(`Could not mark the switched-off ESPHome satellites: ${(e as Error).message}`),
+        );
+        if (!devices.length) {
+            this.log.info('ESPHome satellites: every device of the table is switched off.');
             return;
         }
 
@@ -1246,7 +1271,7 @@ class Assistant extends Adapter {
         });
         await this.esphome.start();
         this.log.info(
-            `ESPHome satellites: ${devices.length} device(s), STT=${cfg.sttProvider || 'openai'}, TTS=${cfg.ttsProvider || 'openai'}.`,
+            `ESPHome satellites: ${devices.length} device(s)${off.length ? ` (${off.length} switched off)` : ''}, STT=${cfg.sttProvider || 'openai'}, TTS=${cfg.ttsProvider || 'openai'}.`,
         );
         if (cfg.esphomeFollowAddress !== false) {
             this.scheduleEsphomeFollow(ESPHOME_FOLLOW_FIRST_MS);
@@ -1635,11 +1660,36 @@ class Assistant extends Adapter {
         const id = await this.ensureSatelliteObjects(device, room);
         const base = `satellites.${id}`;
         await this.setStateAsync(`${base}.status`, { val: state, ack: true });
-        await this.setStateAsync(`${base}.alive`, { val: state !== 'offline', ack: true });
+        await this.setSatelliteAlive(id, state !== 'offline');
         await this.setStateAsync(`${base}.lastSeen`, { val: Date.now(), ack: true });
         if (room) {
             await this.setStateAsync(`${base}.room`, { val: room, ack: true });
         }
+    }
+
+    /**
+     * Write `satellites.<id>.alive` and its inverse `unreach`: type-detector (vis, iot) reads the online status only
+     * from the role `indicator.maintenance.unreach`; `alive` (`indicator.reachable`, deprecated) stays for scripts.
+     * The `unreach` object is created here, because satellites from older versions do not have it yet.
+     */
+    private async setSatelliteAlive(id: string, alive: boolean): Promise<void> {
+        if (!this.satUnreachEnsured.has(id)) {
+            await this.setObjectNotExistsAsync(`satellites.${id}.unreach`, {
+                type: 'state',
+                common: {
+                    name: 'Unreachable',
+                    type: 'boolean',
+                    role: 'indicator.maintenance.unreach',
+                    read: true,
+                    write: false,
+                    def: true,
+                },
+                native: {},
+            });
+            this.satUnreachEnsured.add(id);
+        }
+        await this.setStateAsync(`satellites.${id}.alive`, { val: alive, ack: true });
+        await this.setStateAsync(`satellites.${id}.unreach`, { val: !alive, ack: true });
     }
 
     /**
@@ -1849,6 +1899,33 @@ class Assistant extends Adapter {
         }
     }
 
+    /**
+     * Status `disabled` for the satellites of rows switched off in the table (found by the address on their object,
+     * see {@link markEsphomeSatellite}), so the Satellites tab does not show them as broken. A row switched on again
+     * gets `offline` until its device answers — a device that never connects does not report a status itself.
+     */
+    private async showSwitchedOffEsphomeSatellites(rows: EsphomeDevice[]): Promise<void> {
+        const on = new Map(rows.map(row => [esphomeAddress(row), esphomeDeviceEnabled(row)]));
+        const prefix = `${this.namespace}.satellites.`;
+        const view = await this.getObjectViewAsync('system', 'device', { startkey: prefix, endkey: `${prefix}香` });
+        for (const row of view.rows) {
+            const id = row.id.slice(prefix.length);
+            const address = (row.value?.native as { esphome?: string } | undefined)?.esphome;
+            if (!id || id.includes('.') || !address || !on.has(address)) {
+                continue;
+            }
+            const status = await this.getStateAsync(`satellites.${id}.status`);
+            if (on.get(address) === false) {
+                if (status?.val !== 'disabled') {
+                    await this.setStateAsync(`satellites.${id}.status`, { val: 'disabled', ack: true });
+                }
+                await this.setSatelliteAlive(id, false);
+            } else if (status?.val === 'disabled') {
+                await this.setStateAsync(`satellites.${id}.status`, { val: 'offline', ack: true });
+            }
+        }
+    }
+
     /** ESPHome satellites that connected once: the table address and MAC on their objects (see markEsphomeSatellite). */
     private async knownEsphomeSatellites(): Promise<KnownSatellite[]> {
         const prefix = `${this.namespace}.satellites.`;
@@ -1918,13 +1995,15 @@ class Assistant extends Adapter {
         try {
             const rows = (this.config.esphomeDevices || []) as EsphomeDevice[];
             const offline = (address: string): boolean => this.esphomeOnline.get(address) !== true;
-            if (!rows.some(row => row?.ip?.trim() && offline(esphomeAddress(row)))) {
+            // A row switched off is not connected on purpose: nothing to look for.
+            const active = rows.filter(row => row?.ip?.trim() && esphomeDeviceEnabled(row));
+            if (!active.some(row => offline(esphomeAddress(row)))) {
                 return;
             }
             const known = await this.knownEsphomeSatellites();
             // Search the network only if an offline row has a MAC to look for.
-            const searchable = rows.some(row => {
-                const address = row?.ip?.trim() ? esphomeAddress(row) : '';
+            const searchable = active.some(row => {
+                const address = esphomeAddress(row);
                 return address && offline(address) && known.some(k => k.address === address);
             });
             if (!searchable) {
@@ -1987,6 +2066,7 @@ class Assistant extends Adapter {
     private async forgetSatellite(id: string): Promise<void> {
         await this.delObjectAsync(`satellites.${id}`, { recursive: true });
         this.satStatesEnsured.delete(id);
+        this.satUnreachEnsured.delete(id);
         this.satWakeWordStatesEnsured.delete(id);
         this.satVolumeEnsured.delete(id);
         this.satControlsReady.delete(id);

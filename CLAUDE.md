@@ -19,6 +19,23 @@ Langfristig sollen auch TTS/STT-Engines, Satelliten-Audio und Wake-Word hier hin
 Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`).
 
 **Fertig:**
+- **`satellites.<id>.unreach`** (Issue #60, ioBroker-Bot, 2026-12-10; Branch `feat/esphome-satellite-active`, nicht
+  live): Rolle `indicator.maintenance.unreach` = `!alive` — type-detector (vis, iot) liest nur diese, `alive`
+  (`indicator.reachable`, veraltet) bleibt. `main.setSatelliteAlive(id, alive)` schreibt beide und legt das Objekt
+  einmal pro Prozess an (`satUnreachEnsured`, auch für alte Satelliten, die nur `showSwitchedOffEsphomeSatellites`
+  anfasst). Ohne Test (main).
+- **ESPHome-Satelliten ausschaltbar** (Nutzerwunsch 2026-12-09: „чек-боксом, чтоб ненужные на время отключать“; Commit
+  1470d5e auf Branch `feat/esphome-satellite-active`, nicht gepusht, nicht live). Spalte `enabled` (Checkbox „Active“, Default true) vorn in `esphomeDevices`;
+  `esphome.ts` `esphomeDeviceEnabled` (fehlt = an, nur `false`/`'false'`/0 = aus) und `withEnabledColumn` →
+  `main.migrateConfig()` schreibt einmal `enabled: true` in alte Zeilen (sonst zeigt die json-config-Checkbox sie leer,
+  obwohl sie laufen) → ein Neustart nach dem Update. `startEsphome`: `removeStaleEsphomeSatellites` bekommt **alle**
+  Zeilen (die Objekte eines ausgeschalteten bleiben), `EsphomeSatellites` nur die aktiven; alle aus → Info, kein
+  Media-Server. `showSwitchedOffEsphomeSatellites` (per `native.esphome`): aus → `status` `disabled` + `alive` false,
+  wieder an → `offline` (ein Gerät, das nie antwortet, meldet selbst keinen Status). `movedDevices` überspringt
+  ausgeschaltete Zeilen, `followEsphomeAddresses` sucht nur für aktive. Discovery: ausgeschaltete Zeile zählt als „in
+  der Tabelle“, „Hinzufügen“ legt `enabled: true` an. GUI `SatellitesComponent`: Status `disabled` grau, Zeile 60 %.
+  Nur ESPHome — native Satelliten sind eigene Adapter-Instanzen, UDP/Wyoming verbinden sich selbst.
+  Test: `esphomeDiscovery.test.js`; main-Routing ohne Test.
 - **Licht und Knöpfe der ESPHome-Satelliten** (Nutzerwunsch 2026-12-05: Lautstärke, LED, Display über ioBroker; TECHO5
   hat LED-Ring, `light.<node>_screen`, `switch …_screen_power`, Buttons „Dim screen“; released als 1.18.0 am 2026-12-05, nicht am Gerät).
   `esphomeEntities.ts`: Arten `light` (`supportsBrightness`/`supportsColor` aus den Farbmodi = Bitmaske, Bit 2 =

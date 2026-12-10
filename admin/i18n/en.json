@@ -294,5 +294,7 @@
   "Device (empty = active)": "Device (empty = active)",
   "Satellite": "Satellite",
   "Follow address changes": "Follow address changes",
-  "A satellite that stays offline is looked for in the network by its MAC address (mDNS). If it answers under another address — the router gave it a new one —, its row gets that address and the instance restarts. Only for rows with an IP address and satellites that were connected once.": "A satellite that stays offline is looked for in the network by its MAC address (mDNS). If it answers under another address — the router gave it a new one —, its row gets that address and the instance restarts. Only for rows with an IP address and satellites that were connected once."
+  "A satellite that stays offline is looked for in the network by its MAC address (mDNS). If it answers under another address — the router gave it a new one —, its row gets that address and the instance restarts. Only for rows with an IP address and satellites that were connected once.": "A satellite that stays offline is looked for in the network by its MAC address (mDNS). If it answers under another address — the router gave it a new one —, its row gets that address and the instance restarts. Only for rows with an IP address and satellites that were connected once.",
+  "Active": "Active",
+  "Switched off: the adapter does not connect to this satellite until it is switched on again. Its states and settings stay.": "Switched off: the adapter does not connect to this satellite until it is switched on again. Its states and settings stay."
 }

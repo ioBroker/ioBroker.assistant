@@ -294,5 +294,7 @@
   "Device (empty = active)": "设备（空 = 当前活动设备）",
   "Satellite": "卫星",
   "A satellite that stays offline is looked for in the network by its MAC address (mDNS). If it answers under another address — the router gave it a new one —, its row gets that address and the instance restarts. Only for rows with an IP address and satellites that were connected once.": "通过 MAC 地址 (mDNS) 在网络中查找处于离线状态的卫星。如果它在另一个地址下应答（路由器给了它一个新地址），则其行将获取该地址并且实例将重新启动。仅适用于具有 IP 地址和连接过一次的卫星的行。",
-  "Follow address changes": "关注地址变更"
+  "Follow address changes": "关注地址变更",
+  "Active": "启用",
+  "Switched off: the adapter does not connect to this satellite until it is switched on again. Its states and settings stay.": "已关闭：在重新启用之前，适配器不会连接此卫星。其状态和设置会保留。"
 }

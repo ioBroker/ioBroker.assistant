@@ -19,7 +19,7 @@
 import * as net from 'node:net';
 import makeMdns from 'multicast-dns';
 
-import { DEFAULT_PORT, esphomeAddress, normalizeMac, type EsphomeDevice } from './esphome';
+import { DEFAULT_PORT, esphomeAddress, esphomeDeviceEnabled, normalizeMac, type EsphomeDevice } from './esphome';
 import { decode, encode, pb, type DeviceInfoResponse } from './esphomeProto';
 
 export const ESPHOME_SERVICE = '_esphomelib._tcp.local';
@@ -482,9 +482,9 @@ export interface MovedDevice {
 }
 
 /**
- * Rows to point to a new address: the row is `offline`, its IP is an address (a host name is the resolver's
- * business), its satellite reported a MAC once, and a device with that MAC answers under another address that no
- * other row has.
+ * Rows to point to a new address: the row is switched on and `offline`, its IP is an address (a host name is the
+ * resolver's business), its satellite reported a MAC once, and a device with that MAC answers under another address
+ * that no other row has.
  */
 export function movedDevices(
     rows: EsphomeDevice[],
@@ -496,7 +496,8 @@ export function movedDevices(
     const moved: MovedDevice[] = [];
     rows.forEach((row, index) => {
         const from = addresses[index];
-        if (!from || !net.isIPv4((row.ip || '').trim()) || !offline(from)) {
+        // A row switched off is offline on purpose: it is not connected, so there is nothing to follow.
+        if (!from || !esphomeDeviceEnabled(row) || !net.isIPv4((row.ip || '').trim()) || !offline(from)) {
             return;
         }
         const mac = known.find(k => k.address === from)?.mac;

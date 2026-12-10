@@ -318,5 +318,7 @@
     "custom_assistant_Search the network for ESPHome satellites": "Search the network for ESPHome satellites",
     "custom_assistant_Start the instance to search": "Start the instance to search",
     "custom_assistant_Searching, about 5 seconds": "Searching, about 5 seconds",
-    "custom_assistant_Enter the room in the new row (and the key of an encrypted device), then save.": "Enter the room in the new row (and the key of an encrypted device), then save."
+    "custom_assistant_Enter the room in the new row (and the key of an encrypted device), then save.": "Enter the room in the new row (and the key of an encrypted device), then save.",
+    "custom_assistant_sat_disabled": "switched off",
+    "custom_assistant_Switched off in the settings": "Switched off in the settings"
 }

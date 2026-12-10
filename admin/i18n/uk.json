@@ -294,5 +294,7 @@
   "Device (empty = active)": "Пристрій (порожньо = активний)",
   "Satellite": "Супутник",
   "A satellite that stays offline is looked for in the network by its MAC address (mDNS). If it answers under another address — the router gave it a new one —, its row gets that address and the instance restarts. Only for rows with an IP address and satellites that were connected once.": "Супутник, який залишається офлайн, шукається в мережі за MAC-адресою (mDNS). Якщо він відповідає за іншою адресою — роутер видав йому нову, — його рядок отримує цю адресу, а екземпляр перезапускається. Лише для рядків з IP-адресою та супутників, які вже підключалися.",
-  "Follow address changes": "Стежити за зміною адреси"
+  "Follow address changes": "Стежити за зміною адреси",
+  "Active": "Активний",
+  "Switched off: the adapter does not connect to this satellite until it is switched on again. Its states and settings stay.": "Вимкнено: адаптер не підключається до цього сателіта, доки його знову не ввімкнуть. Його стани та налаштування зберігаються."
 }

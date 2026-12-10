@@ -15,7 +15,7 @@ const {
     rowOf,
     voiceFeatures,
 } = require('../../build/lib/voice/esphomeDiscovery');
-const { normalizeMac } = require('../../build/lib/voice/esphome');
+const { esphomeDeviceEnabled, normalizeMac, withEnabledColumn } = require('../../build/lib/voice/esphome');
 const { pb, encode, decode } = require('../../build/lib/voice/esphomeProto');
 
 const SERVICE = '_esphomelib._tcp.local';
@@ -409,4 +409,29 @@ test('movedDevices: an offline row follows its MAC to a new address', () => {
         [{ index: 0, from: '192.168.1.195', ip: '192.168.1.195', port: 6054 }],
         'another port counts as another address',
     );
+    assert.deepEqual(
+        movedDevices([{ ...rows[0], enabled: false }, rows[1]], known, now, offline),
+        [],
+        'a row switched off is offline on purpose',
+    );
+});
+
+test('esphomeDeviceEnabled: missing = on, only false (also as text) is off', () => {
+    assert.equal(esphomeDeviceEnabled({}), true);
+    assert.equal(esphomeDeviceEnabled({ enabled: true }), true);
+    assert.equal(esphomeDeviceEnabled({ enabled: null }), true);
+    assert.equal(esphomeDeviceEnabled({ enabled: false }), false);
+    assert.equal(esphomeDeviceEnabled({ enabled: 'false' }), false);
+});
+
+test('withEnabledColumn: rows from before the checkbox are switched on, once', () => {
+    const rows = [{ ip: '192.168.1.195', room: 'Salon' }, { ip: '192.168.1.20', enabled: false }];
+    assert.deepEqual(withEnabledColumn(rows), [
+        { ip: '192.168.1.195', room: 'Salon', enabled: true },
+        { ip: '192.168.1.20', enabled: false },
+    ]);
+    assert.equal(rows[0].enabled, undefined, 'the config itself is not changed');
+    assert.equal(withEnabledColumn(withEnabledColumn(rows)), null, 'nothing left to do: no restart');
+    assert.equal(withEnabledColumn([]), null);
+    assert.equal(withEnabledColumn(undefined), null);
 });

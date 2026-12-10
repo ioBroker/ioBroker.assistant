@@ -318,5 +318,7 @@
     "custom_assistant_Search the network for ESPHome satellites": "Wyszukaj w sieci satelity ESPHome",
     "custom_assistant_Searching, about 5 seconds": "Wyszukiwanie, około 5 sekund",
     "custom_assistant_Start the instance to search": "Uruchom instancję, aby wyszukać",
-    "custom_assistant_Voice satellite": "Satelita głosowy"
+    "custom_assistant_Voice satellite": "Satelita głosowy",
+    "custom_assistant_sat_disabled": "wyłączony",
+    "custom_assistant_Switched off in the settings": "Wyłączony w ustawieniach"
 }

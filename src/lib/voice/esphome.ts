@@ -318,7 +318,29 @@ export function normalizeMac(mac: unknown): string {
     return hex.length === 12 ? hex : '';
 }
 
+/**
+ * Whether a row of the table is switched on. Rows from before the column have no `enabled` and are on; a table cell
+ * may arrive as a string.
+ */
+export function esphomeDeviceEnabled(device: Pick<EsphomeDevice, 'enabled'>): boolean {
+    const enabled = device.enabled as unknown;
+    return enabled !== false && enabled !== 'false' && enabled !== 0;
+}
+
+/**
+ * The rows with `enabled: true` added where it is missing, so the checkbox of the table shows them as on; null if
+ * every row has it already.
+ */
+export function withEnabledColumn<T extends Pick<EsphomeDevice, 'enabled'>>(rows: T[] | null | undefined): T[] | null {
+    if (!Array.isArray(rows) || rows.every(row => !row || typeof row !== 'object' || 'enabled' in row)) {
+        return null;
+    }
+    return rows.map(row => (row && typeof row === 'object' && !('enabled' in row) ? { ...row, enabled: true } : row));
+}
+
 export interface EsphomeDevice {
+    /** false = switched off in the table: not connected, its satellite objects stay. Missing = on. */
+    enabled?: boolean;
     /** Host name or IP of the satellite. */
     ip: string;
     /** API port; empty/0 → 6053. */

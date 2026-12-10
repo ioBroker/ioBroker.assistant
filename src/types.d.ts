@@ -198,6 +198,8 @@ export interface AdapterConfig {
      * = lowest RMS that counts as speech (empty → 250; lower for quiet microphones such as a phone).
      */
     esphomeDevices: {
+        /** false = switched off: not connected until switched on again, its satellite objects stay. Missing = on. */
+        enabled?: boolean;
         ip: string;
         port?: number;
         password?: string;

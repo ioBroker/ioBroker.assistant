@@ -294,5 +294,7 @@
   "Device (empty = active)": "Gerät (leer = aktives)",
   "Satellite": "Satellit",
   "A satellite that stays offline is looked for in the network by its MAC address (mDNS). If it answers under another address — the router gave it a new one —, its row gets that address and the instance restarts. Only for rows with an IP address and satellites that were connected once.": "Ein Satellit, der offline bleibt, wird anhand seiner MAC-Adresse im Netzwerk gesucht (mDNS). Antwortet er unter einer anderen Adresse – der Router hat ihm eine neue gegeben –, bekommt seine Zeile diese Adresse und die Instanz startet neu. Nur für Zeilen mit einer IP-Adresse und Satelliten, die schon einmal verbunden waren.",
-  "Follow address changes": "Adressänderungen folgen"
+  "Follow address changes": "Adressänderungen folgen",
+  "Active": "Aktiv",
+  "Switched off: the adapter does not connect to this satellite until it is switched on again. Its states and settings stay.": "Ausgeschaltet: Der Adapter verbindet sich nicht mit diesem Satelliten, bis er wieder eingeschaltet wird. Seine Datenpunkte und Einstellungen bleiben erhalten."
 }
