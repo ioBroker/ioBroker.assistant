@@ -237,7 +237,7 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 1.19.0 (2026-12-10)
 * (@GermanBluefox) ESPHome satellites can be switched off for a while: new checkbox "Active" in the ESPHome device table. A satellite switched off is not connected, its states and settings stay, the Satellites tab shows it greyed out
 * (@GermanBluefox) New state `satellites.<id>.unreach` (role `indicator.maintenance.unreach`, the inverse of `alive`), so vis and iot see whether a satellite is online (#60)
 
@@ -254,9 +254,6 @@ train it twice.
 
 ### 1.16.2 (2026-12-02)
 * (@GermanBluefox) Tab "Satellites": room on the right, so that the floating assistant button of Admin no longer covers the settings button of the last satellite
-
-### 1.16.1 (2026-11-29)
-* (@GermanBluefox) Gender of the voice: the cloud LLM and pi-agent also get a line right after the question in the language of the answer ("speak of yourself in the feminine form"); the hint in the instructions alone did not hold, and a female Russian voice still said «включил»
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
