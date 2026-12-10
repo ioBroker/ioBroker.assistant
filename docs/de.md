@@ -1436,6 +1436,7 @@ sie also auf Dinge, die zählen, statt auf ein Tagebuch.
 | `text.querySource`                                         | Herkunft der letzten Anfrage (`''`, `chat` oder ein Satelliten-Name)  |
 | `tts.text`                                                 | Durchsage an **alle** Satelliten (Text oder Audio-Pfad)               |
 | `satellites.<id>.{status,room,alive,lastSeen,tts}`         | Zustand pro Satellit + Durchsage                                      |
+| `satellites.<id>.unreach`                                  | `true`, solange der Satellit offline ist (Gegenteil von `alive`, Rolle `indicator.maintenance.unreach` für vis und iot) |
 | `satellites.<id>.dialog`                                   | Dialogmodus eines ESPHome-Satelliten (hört ohne Wake-Word weiter, §6) |
 | `triggers.enabled` / `triggers.count` / `triggers.list`    | proaktive Trigger: Hauptschalter, Anzahl, Live-Status (JSON)          |
 | `triggers.items.<id>.{enabled,fire,lastFired,nextFireAt}`  | Schalter, Test-Knopf und Zeiten pro Trigger                           |

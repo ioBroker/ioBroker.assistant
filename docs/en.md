@@ -1391,6 +1391,7 @@ things that matter, not a diary.
 | `text.querySource`                                 | origin of the last request (`''`, `chat`, or a satellite name) |
 | `tts.text`                                         | announce to **all** satellites (text or audio path)            |
 | `satellites.<id>.{status,room,alive,lastSeen,tts}` | per-satellite state + announce                                 |
+| `satellites.<id>.unreach`                          | `true` while the satellite is offline (inverse of `alive`, role `indicator.maintenance.unreach` for vis and iot) |
 | `satellites.<id>.dialog`                           | dialog mode of an ESPHome satellite (listens on without wake word, §6) |
 | `triggers.enabled` / `triggers.count` / `triggers.list` | proactive triggers: master switch, number loaded, live status (JSON) |
 | `triggers.items.<id>.{enabled,fire,lastFired,nextFireAt}` | per-trigger switch, test button and timing |

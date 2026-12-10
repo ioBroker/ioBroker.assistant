@@ -684,6 +684,8 @@ class Assistant extends Adapter {
     private readonly pending = new PendingQuestions();
     /** Satellite ids whose state objects have already been created (avoid re-creating on every update). */
     private readonly satStatesEnsured = new Set<string>();
+    /** Satellite ids whose `unreach` object exists (see setSatelliteAlive). */
+    private readonly satUnreachEnsured = new Set<string>();
     /** Sanitised satellite state-id → real device name (for the per-satellite `tts` announce state). */
     private readonly satDeviceById = new Map<string, string>();
     /** Satellite ids that already have the wake-word states — only ESPHome devices report any. */
@@ -1658,11 +1660,36 @@ class Assistant extends Adapter {
         const id = await this.ensureSatelliteObjects(device, room);
         const base = `satellites.${id}`;
         await this.setStateAsync(`${base}.status`, { val: state, ack: true });
-        await this.setStateAsync(`${base}.alive`, { val: state !== 'offline', ack: true });
+        await this.setSatelliteAlive(id, state !== 'offline');
         await this.setStateAsync(`${base}.lastSeen`, { val: Date.now(), ack: true });
         if (room) {
             await this.setStateAsync(`${base}.room`, { val: room, ack: true });
         }
+    }
+
+    /**
+     * Write `satellites.<id>.alive` and its inverse `unreach`: type-detector (vis, iot) reads the online status only
+     * from the role `indicator.maintenance.unreach`; `alive` (`indicator.reachable`, deprecated) stays for scripts.
+     * The `unreach` object is created here, because satellites from older versions do not have it yet.
+     */
+    private async setSatelliteAlive(id: string, alive: boolean): Promise<void> {
+        if (!this.satUnreachEnsured.has(id)) {
+            await this.setObjectNotExistsAsync(`satellites.${id}.unreach`, {
+                type: 'state',
+                common: {
+                    name: 'Unreachable',
+                    type: 'boolean',
+                    role: 'indicator.maintenance.unreach',
+                    read: true,
+                    write: false,
+                    def: true,
+                },
+                native: {},
+            });
+            this.satUnreachEnsured.add(id);
+        }
+        await this.setStateAsync(`satellites.${id}.alive`, { val: alive, ack: true });
+        await this.setStateAsync(`satellites.${id}.unreach`, { val: !alive, ack: true });
     }
 
     /**
@@ -1892,7 +1919,7 @@ class Assistant extends Adapter {
                 if (status?.val !== 'disabled') {
                     await this.setStateAsync(`satellites.${id}.status`, { val: 'disabled', ack: true });
                 }
-                await this.setStateAsync(`satellites.${id}.alive`, { val: false, ack: true });
+                await this.setSatelliteAlive(id, false);
             } else if (status?.val === 'disabled') {
                 await this.setStateAsync(`satellites.${id}.status`, { val: 'offline', ack: true });
             }
@@ -2039,6 +2066,7 @@ class Assistant extends Adapter {
     private async forgetSatellite(id: string): Promise<void> {
         await this.delObjectAsync(`satellites.${id}`, { recursive: true });
         this.satStatesEnsured.delete(id);
+        this.satUnreachEnsured.delete(id);
         this.satWakeWordStatesEnsured.delete(id);
         this.satVolumeEnsured.delete(id);
         this.satControlsReady.delete(id);

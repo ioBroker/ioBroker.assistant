@@ -19,8 +19,13 @@ Langfristig sollen auch TTS/STT-Engines, Satelliten-Audio und Wake-Word hier hin
 Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`).
 
 **Fertig:**
-- **ESPHome-Satelliten ausschaltbar** (Nutzerwunsch 2026-12-09: „чек-боксом, чтоб ненужные на время отключать“; nicht
-  committet, nicht live). Spalte `enabled` (Checkbox „Active“, Default true) vorn in `esphomeDevices`;
+- **`satellites.<id>.unreach`** (Issue #60, ioBroker-Bot, 2026-12-10; Branch `feat/esphome-satellite-active`, nicht
+  live): Rolle `indicator.maintenance.unreach` = `!alive` — type-detector (vis, iot) liest nur diese, `alive`
+  (`indicator.reachable`, veraltet) bleibt. `main.setSatelliteAlive(id, alive)` schreibt beide und legt das Objekt
+  einmal pro Prozess an (`satUnreachEnsured`, auch für alte Satelliten, die nur `showSwitchedOffEsphomeSatellites`
+  anfasst). Ohne Test (main).
+- **ESPHome-Satelliten ausschaltbar** (Nutzerwunsch 2026-12-09: „чек-боксом, чтоб ненужные на время отключать“; Commit
+  1470d5e auf Branch `feat/esphome-satellite-active`, nicht gepusht, nicht live). Spalte `enabled` (Checkbox „Active“, Default true) vorn in `esphomeDevices`;
   `esphome.ts` `esphomeDeviceEnabled` (fehlt = an, nur `false`/`'false'`/0 = aus) und `withEnabledColumn` →
   `main.migrateConfig()` schreibt einmal `enabled: true` in alte Zeilen (sonst zeigt die json-config-Checkbox sie leer,
   obwohl sie laufen) → ein Neustart nach dem Update. `startEsphome`: `removeStaleEsphomeSatellites` bekommt **alle**
