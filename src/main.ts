@@ -28,7 +28,7 @@ import {
     type NluIntent,
 } from './lib/nlu';
 import { TimerManager, formatDuration, type TimerInfo } from './lib/timers';
-import { AlarmManager, formatClock, formatWeekdays, type AlarmInfo } from './lib/alarms';
+import { AlarmManager, formatClock, formatSpokenTime, formatWeekdays, type AlarmInfo } from './lib/alarms';
 import { MemoryStore, buildMemoryPrompt, type MemoryEntry } from './lib/memory';
 import {
     WEATHER_ADAPTERS,
@@ -5333,8 +5333,11 @@ class Assistant extends Adapter {
             // The ru locale already ends the date with "г." — collapse the resulting ".." to a single period.
             return s.replace(/\.+$/, '.');
         }
+        if (lang === 'de') {
+            return `Es ist ${formatSpokenTime(now.getHours(), now.getMinutes(), lang)}.`;
+        }
         const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(now);
-        return lang === 'ru' ? `Сейчас ${time}.` : lang === 'de' ? `Es ist ${time} Uhr.` : `It's ${time}.`;
+        return lang === 'ru' ? `Сейчас ${time}.` : `It's ${time}.`;
     }
 
     /**
@@ -8181,9 +8184,10 @@ class Assistant extends Adapter {
         const de = lang === 'de';
         const pick = (rus: string, ger: string, eng: string): string => (ru ? rus : de ? ger : eng);
         const clock = formatClock(a.hour, a.minute);
+        const spoken = formatSpokenTime(a.hour, a.minute, lang);
         const msg = a.label
             ? pick(`Будильник: ${a.label}.`, `Wecker: ${a.label}.`, `Alarm: ${a.label}.`)
-            : pick(`Будильник, ${clock}.`, `Wecker, es ist ${clock} Uhr.`, `Alarm, it is ${clock}.`);
+            : pick(`Будильник, ${clock}.`, `Wecker, es ist ${spoken}.`, `Alarm, it is ${clock}.`);
         const target = this.announceTargetForSource(a.source);
         this.fireEffects(this.config.alarmSound || '', announce, msg, target);
     }
@@ -8213,7 +8217,7 @@ class Assistant extends Adapter {
             const when = rec ? ` (${rec})` : '';
             return pick(
                 `Будильник на ${clock}${when} установлен.`,
-                `Wecker auf ${clock} Uhr${when} gestellt.`,
+                `Wecker auf ${formatSpokenTime(info.hour, info.minute, lang)}${when} gestellt.`,
                 `Alarm set for ${clock}${when}.`,
             );
         }

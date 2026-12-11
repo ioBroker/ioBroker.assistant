@@ -314,6 +314,17 @@ export function formatClock(hour: number, minute: number): string {
     return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
+/**
+ * A clock time for a spoken reply. German: "20 Uhr 28", "7 Uhr 5", "8 Uhr" — TTS reads "20:28" already as "zwanzig
+ * Uhr achtundzwanzig", so "20:28 Uhr" would say "Uhr" twice. Other languages: "07:30".
+ */
+export function formatSpokenTime(hour: number, minute: number, lang: string): string {
+    if (lang === 'de') {
+        return minute ? `${hour} Uhr ${minute}` : `${hour} Uhr`;
+    }
+    return formatClock(hour, minute);
+}
+
 /** Human, spoken-friendly recurrence text: "" (once), "täglich", "wochentags", or a weekday list. */
 export function formatWeekdays(weekdays: number[], lang: string): string {
     const l = lang === 'ru' ? 'ru' : lang === 'de' ? 'de' : 'en';

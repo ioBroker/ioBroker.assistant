@@ -2,7 +2,13 @@
 // Integration test: alarm engine (fixed clock time) + NLU clock/weekday parsing (roadmap #2).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { AlarmManager, computeNextFire, formatClock, formatWeekdays } = require('../../build/lib/alarms.js');
+const {
+    AlarmManager,
+    computeNextFire,
+    formatClock,
+    formatSpokenTime,
+    formatWeekdays,
+} = require('../../build/lib/alarms.js');
 const { Nlu, parseClockTime, parseWeekdays } = require('../../build/lib/nlu.js');
 
 // ── Clock-time parsing (de/en/ru) ───────────────────────────────────────────
@@ -193,4 +199,12 @@ test('formatClock / formatWeekdays', () => {
     assert.equal(formatWeekdays([1, 2, 3, 4, 5], 'en'), 'on weekdays');
     assert.equal(formatWeekdays([0, 6], 'de'), 'am Wochenende');
     assert.equal(formatWeekdays([1], 'de'), 'Montag');
+});
+
+test('formatSpokenTime: German without a doubled "Uhr"', () => {
+    assert.equal(formatSpokenTime(20, 28, 'de'), '20 Uhr 28');
+    assert.equal(formatSpokenTime(7, 5, 'de'), '7 Uhr 5');
+    assert.equal(formatSpokenTime(8, 0, 'de'), '8 Uhr');
+    assert.equal(formatSpokenTime(7, 5, 'en'), '07:05');
+    assert.equal(formatSpokenTime(20, 28, 'ru'), '20:28');
 });
