@@ -1,4 +1,7 @@
 # Older changes
+## 1.16.2 (2026-12-02)
+* (@GermanBluefox) Tab "Satellites": room on the right, so that the floating assistant button of Admin no longer covers the settings button of the last satellite
+
 ## 1.16.1 (2026-11-29)
 * (@GermanBluefox) Gender of the voice: the cloud LLM and pi-agent also get a line right after the question in the language of the answer ("speak of yourself in the feminine form"); the hint in the instructions alone did not hold, and a female Russian voice still said «включил»
 

@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "assistant",
-    "version": "1.19.0",
+    "version": "1.19.1",
     "news": {
+      "1.19.1": {
+        "en": "Fixed double \"Uhr\" in German spoken time answers: the time is now said as \"20 Uhr 28\" (#62)",
+        "de": "Doppeltes „Uhr“ im Deutschen behoben: Es heißt jetzt „20 Uhr 28\" (#62)",
+        "ru": "Исправлено двойное «час» в ответах на немецком языке в разговорном времени: теперь время обозначается как «20 часов 28 часов» (#62)",
+        "pt": "“Uhr” duplo fixo nas respostas em alemão: a hora agora é “20 Uhr 28\" (#62)",
+        "nl": "Dubbele „Uhr” in de antwoorden op de Duitse spreektijd opgelost: de tijd wordt nu als „20 Uhr 28\" aangegeven (#62)",
+        "fr": "Correction du double « Uhr » en allemand : l'heure passe désormais à « 20 heures 28 » (#62)",
+        "it": "Risolto il doppio «Uhr» in tedesco: ora si dice «20 Uhr 28\" (#62)",
+        "es": "Doble «Uhr» fijo en alemán responde: ahora la hora es «20 Uhr 28» (#62)",
+        "pl": "Naprawiono podwójne „Uhr” w niemieckich odpowiedziach czasu mówionego: czas jest teraz określany jako „20 Uhr 28” (#62)",
+        "uk": "Виправлено подвійні відповіді «Uhr» у німецькому розмовному часі: час тепер називається «20 Uhr 28\" (#62)",
+        "zh-cn": "修复了德语口语时间答案中的双重 “Uhr”：现在时间被称为 “20 Uhr 28” (#62)"
+      },
       "1.19.0": {
         "en": "ESPHome satellites can be switched off for a while: new checkbox \"Active\" in the ESPHome device table. A satellite switched off is not connected, its states and settings stay, the Satellites tab shows it greyed out\nNew state `satellites.<id>.unreach` (role `indicator.maintenance.unreach`, the inverse of `alive`), so vis and iot see whether a satellite is online (#60)",
         "de": "ESPHome-Satelliten sind zeitweise abschaltbar: neues Feld „Aktiv“ in der ESPHome-Tabelle. Ein Satellit ist nicht verbunden, Status und Einstellungen bleiben, im Tab Satelliten ist er ausgegraut\nNeue Staatssatelliten. <id>.unreach` (Rolle `indicator.maintenance.unreach`, das Gegenteil von `live`), um zu sehen, ob ein Satellit online ist (#60)",
@@ -80,19 +93,6 @@
         "pl": "Płeć głosu: chmura LLM i pi-agent również otrzymują linię zaraz za pytaniem w języku odpowiedzi („mów o sobie w kobiecej formie”); sama podpowiedź w instrukcji nie trwała, a żeński rosyjski głos wciąż mówił „включи”",
         "uk": "Стать голосу: хмара LLM і pi-агент також отримують рядок відразу після питання мовою відповіді («говорите про себе в жіночій формі»); натяк в інструкції не тримався, а жіночий російський голос все ж говорив «включил»",
         "zh-cn": "声音的性别：cloud LLM 和 pi-agent 在问题之后还会立即用答案的语言排成一行（“用女性化的形式说出你自己”）；光是说明中的提示并不成立，还有一个俄语女声说 “bán"
-      },
-      "1.16.0": {
-        "en": "Gender of the voice: the table \"Voice per answer language\" has a column \"Voice gender\", and the assistant speaks of itself in the form of its voice (a female Russian voice says «я сделала», not «я сделал») — in the instructions of the cloud LLM and pi-agent and in the fixed Russian answers\n\"Automatic\" takes the gender from the voice list of Azure and AWS, or from the name of a known voice (OpenAI, Piper, Gemini, ElevenLabs, HeyGen and Kokoro on OpenRouter); the log tells at the start what was found",
-        "de": "Geschlecht der Stimme: Die Tabelle „Stimme pro Antwortsprache“ hat eine Spalte „Geschlecht“, und der Assistent spricht von sich selbst (eine russische Frauenstimme sagt „, nicht „“) — in den Anweisungen von Cloud LLM und Pi-Agent und in den festen russischen Antworten\n„Automatic“ entnimmt das Geschlecht der Sprachliste von Azure und AWS oder dem Namen einer bekannten Stimme (OpenAI, Piper, Gemini, ElevenLabs, Heygen und Kokoro auf OpenRouter); das Log sagt am Anfang, was gefunden wurde",
-        "ru": "Пол голоса: в таблице «Голос на каждый язык ответа» есть колонка «Пол голоса», а ассистент говорит о себе в форме голоса (женский русский голос говорит «я была», а не «я») — в инструкциях облака LLM и pi-agent и в фиксированных русских ответах\n«Автоматически» определяет пол из голосового списка Azure и AWS или из имени известного голоса (OpenAI, Piper, Gemini, ElevenLabs, HeyGen и Kokoro на OpenRouter); в журнале с самого начала указывается, что было обнаружено",
-        "pt": "Gênero da voz: a tabela “Voz por idioma de resposta” tem uma coluna “Gênero da voz”, e a assistente fala de si mesma na forma de sua voz (uma voz feminina russa diz “”, não “”) — nas instruções da nuvem LLM e pi-agent e nas respostas fixas em russo\n“Automático” tira o gênero da lista de vozes do Azure e AWS ou do nome de uma voz conhecida (OpenAI, Piper, Gemini, ElevenLabs, HeyGen e Kokoro no OpenRouter); o log informa no início o que foi encontrado",
-        "nl": "Geslacht van de stem: in de tabel „Stem per antwoordtaal” staat een kolom „Geslacht van de stem”, en de assistent spreekt over zichzelf in de vorm van haar stem (een Russische vrouwenstem zegt „”, niet „”) — in de instructies van de cloud LLM en pi-agent en in de vaste Russische antwoorden\n„Automatic” haalt het geslacht uit de stemlijst van Azure en AWS, of uit de naam van een bekende stem (OpenAI, Piper, Gemini, ElevenLabs, HeyGen en Kokoro op OpenRouter); in het logboek staat aan het begin wat er is gevonden",
-        "fr": "Sexe de la voix : le tableau « Voix par langue de réponse » comporte une colonne « Genre de la voix », et l'assistant parle de lui-même sous la forme de sa voix (une voix russe dit « сселалала ») — dans les instructions du cloud LLM et pi-agent et dans les réponses fixes en russe\n« Automatic » extrait le sexe de la liste vocale d'Azure et AWS, ou du nom d'une voix connue (OpenAI, Piper, Gemini, ElevenLabs, HeyGen et Kokoro sur OpenRouter) ; le journal indique au début ce qui a été trouvé",
-        "it": "Genere della voce: la tabella «Voce per lingua di risposta» ha una colonna «Genere della voce» e l'assistente parla di sé nella forma della sua voce (una voce russa femminile dice «maiuscola», non «maiuscola») — nelle istruzioni del cloud LLM e pi-agent e nelle risposte fisse in russo\n«Automatico» prende il sesso dalla lista vocale di Azure e AWS o dal nome di una voce nota (OpenAI, Piper, Gemini, ElevenLabs, HeyGen e Kokoro su OpenRouter); il log indica all'inizio cosa è stato trovato",
-        "es": "Género de la voz: la tabla «Voz por idioma de respuesta» tiene una columna «Género de la voz» y el asistente habla por sí mismo con la forma de su voz (una voz femenina rusa dice «», no «», no «»), según las instrucciones del LLM y pi-agent en la nube y en las respuestas fijas en ruso\n«Automático» toma el género de la lista de voces de Azure y AWS o del nombre de una voz conocida (OpenAI, Piper, Gemini, ElevenLabs, HeyGen y Kokoro en OpenRouter); el registro indica al principio lo que se encontró",
-        "pl": "Płeć głosu: tabela „Głos na język odpowiedzi” ma kolumnę „Płeć głosu”, a asystent mówi o sobie w formie swojego głosu (żeński rosyjski głos mówi „я сделала”, a nie „я сделал”) — w instrukcjach chmury LLM i pi-agent oraz w ustalonych rosyjskich odpowiedziach\n„Automatyczny” pobiera płeć z listy głosowej platformy Azure i AWS lub z nazwy znanego głosu (OpenAI, Piper, Gemini, ElevenLabs, HeyGen i Kokoro na OpenRouter); dziennik informuje na początku, co zostało znalezione",
-        "uk": "Стать голосу: таблиця «Голос за мову відповіді» має колонку «Гендер голосу», а помічник говорить про себе у вигляді свого голосу (жіночий російський голос говорить «я сделала», а не «я сделал») — в інструкціях хмари LLM і pi-агента і у фіксованих російських відповідях\n«Автоматичний» бере стать із голосового списку Azure та AWS, або від імені відомого голосу (OpenAI, Piper, Gemini, ElevenLabs, HeyGen та Kokoro на OpenRouter); журнал повідомляє на початку, що було знайдено",
-        "zh-cn": "语音的性别：“每个答案语言的配音” 表中有一列 “语音性别”，助手以自己的声音形式说话（俄语女声说 “q ¿án”，而不是 “q cáán”）—— 按照云端 LLM 和 pi-agent 的说明以及固定的俄语答案\n“自动” 从 Azure 和 AWS 的语音列表中获取性别，或者取自已知声音的名称（OpenAI、Piper、Gemini、ElevenLabs、HeyGen 和 OpenRouter 上的 Kokoro）；日志一开始就告诉了发现了什么"
       }
     },
     "titleLang": {
