@@ -237,6 +237,9 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) Fixed double "Uhr" in German spoken time answers: the time is now said as "20 Uhr 28" (#62)
+
 ### 1.19.0 (2026-12-10)
 * (@GermanBluefox) ESPHome satellites can be switched off for a while: new checkbox "Active" in the ESPHome device table. A satellite switched off is not connected, its states and settings stay, the Satellites tab shows it greyed out
 * (@GermanBluefox) New state `satellites.<id>.unreach` (role `indicator.maintenance.unreach`, the inverse of `alive`), so vis and iot see whether a satellite is online (#60)
