@@ -4,30 +4,17 @@
     "version": "1.19.2",
     "news": {
       "1.19.2": {
-        "en": "Fixed: Azure speech credentials from the central credential store were not used (field subscriptionKey) (#64)",
-        "de": "Behoben: Azure-Sprachdaten aus dem Anmeldeinformationsspeicher wurden nicht verwendet (Feld SubscriptionKey) (#64)",
-        "ru": "Исправлено: голосовые учетные данные Azure из центрального хранилища учетных данных не использовались (поле SubscriptionKey) (#64)",
-        "pt": "Corrigido: as credenciais de voz do Azure do repositório central não eram usadas (campo SubscriptionKey) (#64)",
-        "nl": "Opgelost: Azure-spraakgegevens uit het centrale aanmeldingsarchief zijn niet gebruikt (veld SubscriptionKey) (#64)",
-        "fr": "Corrigé : Les identifiants vocaux Azure de la banque centrale n'étaient pas utilisés (champ SubscriptionKey) (#64)",
-        "it": "Risolto: le credenziali vocali di Azure dall'archivio centrale non erano usate (campo SubscriptionKey) (#64)",
-        "es": "Corregido: No se usaron las credenciales de voz de Azure del almacén central (campo SubscriptionKey) (#64)",
-        "pl": "Naprawiono: dane uwierzytelniające mowy platformy Azure z centralnego magazynu poświadczeń nie były używane (pole SubscriptionKey) (#64)",
-        "uk": "Виправлено: облікові дані Azure з центрального сховища облікових даних не використовувалися (поле SubscriptionKey) (#64)",
-        "zh-cn": "修复：未使用来自中央凭据存储库的 Azure 语音凭据（字段 SubscriptionKey）(#64)"
-      },
-      "1.19.1": {
-        "en": "Fixed double \"Uhr\" in German spoken time answers: the time is now said as \"20 Uhr 28\" (#62)",
-        "de": "Doppeltes „Uhr“ im Deutschen behoben: Es heißt jetzt „20 Uhr 28\" (#62)",
-        "ru": "Исправлено двойное «час» в ответах на немецком языке в разговорном времени: теперь время обозначается как «20 часов 28 часов» (#62)",
-        "pt": "“Uhr” duplo fixo nas respostas em alemão: a hora agora é “20 Uhr 28\" (#62)",
-        "nl": "Dubbele „Uhr” in de antwoorden op de Duitse spreektijd opgelost: de tijd wordt nu als „20 Uhr 28\" aangegeven (#62)",
-        "fr": "Correction du double « Uhr » en allemand : l'heure passe désormais à « 20 heures 28 » (#62)",
-        "it": "Risolto il doppio «Uhr» in tedesco: ora si dice «20 Uhr 28\" (#62)",
-        "es": "Doble «Uhr» fijo en alemán responde: ahora la hora es «20 Uhr 28» (#62)",
-        "pl": "Naprawiono podwójne „Uhr” w niemieckich odpowiedziach czasu mówionego: czas jest teraz określany jako „20 Uhr 28” (#62)",
-        "uk": "Виправлено подвійні відповіді «Uhr» у німецькому розмовному часі: час тепер називається «20 Uhr 28\" (#62)",
-        "zh-cn": "修复了德语口语时间答案中的双重 “Uhr”：现在时间被称为 “20 Uhr 28” (#62)"
+        "en": "Fixed: Azure speech credentials from the central credential store were not used (field subscriptionKey) (#64)\nFixed double \"Uhr\" in German spoken time answers: the time is now said as \"20 Uhr 28\" (#62)",
+        "de": "Behoben: Azure-Zugangsdaten aus dem zentralen Speicher wurden nicht übernommen (Feld subscriptionKey) (#64)\nDoppeltes „Uhr“ in deutschen Zeitansagen behoben: es heißt jetzt „20 Uhr 28“ (#62)",
+        "ru": "Исправлено: учётные данные Azure для речи из центрального хранилища не использовались (поле subscriptionKey) (#64)\nИсправлено двойное «Uhr» в немецких ответах о времени: теперь говорится «20 Uhr 28» (#62)",
+        "pt": "Corrigido: as credenciais de voz do Azure do armazenamento central não eram usadas (campo subscriptionKey) (#64)\nCorrigido o \"Uhr\" duplicado nas respostas de hora em alemão: agora diz-se \"20 Uhr 28\" (#62)",
+        "nl": "Opgelost: Azure-spraakgegevens uit de centrale opslag werden niet gebruikt (veld subscriptionKey) (#64)\nDubbel „Uhr” in Duitse tijdsaanduidingen opgelost: de tijd wordt nu uitgesproken als „20 Uhr 28” (#62)",
+        "fr": "Corrigé : les identifiants vocaux Azure du stockage central n'étaient pas utilisés (champ subscriptionKey) (#64)\nCorrigé le « Uhr » en double dans l'annonce de l'heure en allemand : on dit maintenant « 20 Uhr 28 » (#62)",
+        "it": "Risolto: le credenziali vocali di Azure dall'archivio centrale non venivano usate (campo subscriptionKey) (#64)\nRisolto il doppio «Uhr» nell'annuncio dell'ora in tedesco: ora si dice «20 Uhr 28» (#62)",
+        "es": "Corregido: no se usaban las credenciales de voz de Azure del almacén central (campo subscriptionKey) (#64)\nCorregido el «Uhr» duplicado al decir la hora en alemán: ahora se dice «20 Uhr 28» (#62)",
+        "pl": "Naprawiono: dane dostępowe mowy Azure z centralnego magazynu nie były używane (pole subscriptionKey) (#64)\nNaprawiono podwójne „Uhr” w niemieckich komunikatach o godzinie: teraz mówi się „20 Uhr 28” (#62)",
+        "uk": "Виправлено: облікові дані Azure для мовлення з центрального сховища не використовувалися (поле subscriptionKey) (#64)\nВиправлено подвійне «Uhr» у німецьких відповідях про час: тепер звучить «20 Uhr 28» (#62)",
+        "zh-cn": "修复：未使用中央凭据存储中的 Azure 语音凭据（字段 subscriptionKey）(#64)\n修复德语报时中重复的“Uhr”：现在读作“20 Uhr 28”(#62)"
       },
       "1.19.0": {
         "en": "ESPHome satellites can be switched off for a while: new checkbox \"Active\" in the ESPHome device table. A satellite switched off is not connected, its states and settings stay, the Satellites tab shows it greyed out\nNew state `satellites.<id>.unreach` (role `indicator.maintenance.unreach`, the inverse of `alive`), so vis and iot see whether a satellite is online (#60)",
@@ -122,7 +109,7 @@
       "zh-cn": "LLM助手，通过工具调用回答问题并控制任何ioBroker状态"
     },
     "authors": [
-      "ioBroker"
+      "bluefox <dogafox@gmail.com>"
     ],
     "keywords": [
       "assistant",

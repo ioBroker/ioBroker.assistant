@@ -2,7 +2,7 @@
   "name": "iobroker.assistant",
   "version": "1.19.2",
   "description": "LLM assistant for ioBroker — ask about and control any state via an LLM with tool-calling",
-  "author": "ioBroker",
+  "author": "bluefox <dogafox@gmail.com>",
   "license": "MIT",
   "keywords": [
     "ioBroker",
