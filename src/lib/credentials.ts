@@ -90,7 +90,8 @@ export interface LlmKey {
  * Resolve the speech (STT/TTS) credentials for OpenAI, OpenRouter, Azure and AWS.
  *  - 'manual':  the encrypted key/region config fields.
  *  - 'manager': the central credential store, keyed by the *CredentialId fields
- *               (azure values: { key, region }; aws values: { accessKeyId, secretAccessKey, region }).
+ *               (azure values: { subscriptionKey, region }, `key` as fallback for old entries;
+ *               aws values: { accessKeyId, secretAccessKey, region }).
  * The key of the cloud LLM (`llm`) is reused for OpenAI or OpenRouter speech when that speech vendor has no key of
  * its own and the LLM is of the same vendor.
  */
@@ -114,7 +115,7 @@ export async function resolveVoiceCredentials(
         return {
             openaiKey,
             openrouterKey,
-            azureKey: str(azure.key),
+            azureKey: str(azure.subscriptionKey) || str(azure.key),
             azureRegion: str(azure.region),
             aws: {
                 accessKeyId: str(aws.accessKeyId),
