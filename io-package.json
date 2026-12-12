@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "assistant",
-    "version": "1.19.1",
+    "version": "1.19.2",
     "news": {
+      "1.19.2": {
+        "en": "Fixed: Azure speech credentials from the central credential store were not used (field subscriptionKey) (#64)",
+        "de": "Behoben: Azure-Sprachdaten aus dem Anmeldeinformationsspeicher wurden nicht verwendet (Feld SubscriptionKey) (#64)",
+        "ru": "Исправлено: голосовые учетные данные Azure из центрального хранилища учетных данных не использовались (поле SubscriptionKey) (#64)",
+        "pt": "Corrigido: as credenciais de voz do Azure do repositório central não eram usadas (campo SubscriptionKey) (#64)",
+        "nl": "Opgelost: Azure-spraakgegevens uit het centrale aanmeldingsarchief zijn niet gebruikt (veld SubscriptionKey) (#64)",
+        "fr": "Corrigé : Les identifiants vocaux Azure de la banque centrale n'étaient pas utilisés (champ SubscriptionKey) (#64)",
+        "it": "Risolto: le credenziali vocali di Azure dall'archivio centrale non erano usate (campo SubscriptionKey) (#64)",
+        "es": "Corregido: No se usaron las credenciales de voz de Azure del almacén central (campo SubscriptionKey) (#64)",
+        "pl": "Naprawiono: dane uwierzytelniające mowy platformy Azure z centralnego magazynu poświadczeń nie były używane (pole SubscriptionKey) (#64)",
+        "uk": "Виправлено: облікові дані Azure з центрального сховища облікових даних не використовувалися (поле SubscriptionKey) (#64)",
+        "zh-cn": "修复：未使用来自中央凭据存储库的 Azure 语音凭据（字段 SubscriptionKey）(#64)"
+      },
       "1.19.1": {
         "en": "Fixed double \"Uhr\" in German spoken time answers: the time is now said as \"20 Uhr 28\" (#62)",
         "de": "Doppeltes „Uhr“ im Deutschen behoben: Es heißt jetzt „20 Uhr 28\" (#62)",
@@ -80,19 +93,6 @@
         "pl": "Zakładka „Satelity”: pokój po prawej stronie, dzięki czemu pływający przycisk asystenta Admin nie obejmuje już przycisku ustawień ostatniego satelity",
         "uk": "Вкладка «Супутники»: кімната праворуч, так що плаваюча кнопка помічника Адміністратора більше не закриває кнопку налаштувань останнього супутника",
         "zh-cn": "选项卡 “卫星”：右边的房间，这样 “管理员” 的浮动助手按钮就不再覆盖最后一颗卫星的设置按钮了"
-      },
-      "1.16.1": {
-        "en": "Gender of the voice: the cloud LLM and pi-agent also get a line right after the question in the language of the answer (\"speak of yourself in the feminine form\"); the hint in the instructions alone did not hold, and a female Russian voice still said «включил»",
-        "de": "Geschlecht der Stimme: Cloud LLM und Pi-Agent bekommen auch direkt nach der Frage eine Zeile in der Sprache der Antwort („sprechen Sie von sich selbst in weiblicher Form“); der Hinweis in der Anleitung allein galt nicht, und eine russische Stimme sagte immer noch „",
-        "ru": "Пол голоса: облачные LLM и pi-agent также получают строчку сразу после вопроса на языке ответа («говори о себе по-женски»); подсказка в инструкции сама по себе не сработала, а женский русский голос все равно сказал «вёл»",
-        "pt": "Gênero da voz: o Cloud LLM e o pi-agent também falam logo após a pergunta no idioma da resposta (“fale de si mesmo na forma feminina”); a dica nas instruções por si só não funcionou, e uma voz feminina russa ainda dizia “”",
-        "nl": "Geslacht van de stem: de LLM en pi-agent in de cloud krijgen ook een regel direct na de vraag in de taal van het antwoord („spreek over uzelf in de vrouwelijke vorm”); de hint in de instructies alleen klopte niet, en een Russische vrouwenstem zei nog steeds „.",
-        "fr": "Sexe de la voix : le cloud LLM et pi-agent obtiennent également une ligne juste après la question dans la langue de la réponse (« parlez de vous au féminin ») ; l'allusion contenue dans les instructions à elle seule ne tenait pas, et une voix russe féminine disait toujours « »",
-        "it": "Genere della voce: anche il cloud LLM e pi-agent ricevono una battuta subito dopo la domanda nella lingua della risposta («parli di sé in forma femminile»); il suggerimento nelle istruzioni da solo non reggeva e una voce russa femminile diceva ancora «bah»",
-        "es": "Género de la voz: el LLM en la nube y el agente pi también tienen una línea justo después de la pregunta en el idioma de la respuesta («hable de sí mismo en femenino»); la sugerencia de las instrucciones por sí sola no funcionó, y una voz femenina rusa seguía diciendo «bклененененененененененененененененененененененененене",
-        "pl": "Płeć głosu: chmura LLM i pi-agent również otrzymują linię zaraz za pytaniem w języku odpowiedzi („mów o sobie w kobiecej formie”); sama podpowiedź w instrukcji nie trwała, a żeński rosyjski głos wciąż mówił „включи”",
-        "uk": "Стать голосу: хмара LLM і pi-агент також отримують рядок відразу після питання мовою відповіді («говорите про себе в жіночій формі»); натяк в інструкції не тримався, а жіночий російський голос все ж говорив «включил»",
-        "zh-cn": "声音的性别：cloud LLM 和 pi-agent 在问题之后还会立即用答案的语言排成一行（“用女性化的形式说出你自己”）；光是说明中的提示并不成立，还有一个俄语女声说 “bán"
       }
     },
     "titleLang": {

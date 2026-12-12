@@ -1,4 +1,7 @@
 # Older changes
+## 1.16.3 (2026-12-02)
+* (@GermanBluefox) MCP tools (`@iobroker/mcp-server` 1.10.4): searching the adapter repository and the list of adapter updates work with js-controller 8, which keeps the content of the adapter repositories as files; before they found no adapter there
+
 ## 1.16.2 (2026-12-02)
 * (@GermanBluefox) Tab "Satellites": room on the right, so that the floating assistant button of Admin no longer covers the settings button of the last satellite
 
