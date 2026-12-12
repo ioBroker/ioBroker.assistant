@@ -122,7 +122,7 @@
       "zh-cn": "LLM助手，通过工具调用回答问题并控制任何ioBroker状态"
     },
     "authors": [
-      "ioBroker"
+      "bluefox <dogafox@gmail.com>"
     ],
     "keywords": [
       "assistant",
