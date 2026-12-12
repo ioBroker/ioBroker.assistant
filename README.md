@@ -237,6 +237,9 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) Fixed: Azure speech credentials from the central credential store were not used (field subscriptionKey) (#64)
+
 ### 1.19.1 (2026-12-11)
 * (GermanBluefox) Fixed double "Uhr" in German spoken time answers: the time is now said as "20 Uhr 28" (#62)
 
