@@ -174,6 +174,8 @@ export interface VoiceAssistantConfigurationResponse {
 export interface VoiceAssistantRequestMsg {
     getStart(): boolean;
     getConversationId(): string;
+    /** `VoiceAssistantRequestFlag` bits: 1 = USE_VAD, 2 = USE_WAKE_WORD */
+    getFlags(): number;
     getWakeWordPhrase(): string;
 }
 export interface VoiceAssistantAudio {

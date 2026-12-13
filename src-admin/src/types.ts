@@ -6,6 +6,8 @@ export interface DeviceInfo {
     smartName?: string | Record<string, string> | null;
     /** Language-independent fallback name (parent/detector) shown when no smartName exists. */
     autoName?: string;
+    /** Translated `common.name` of the device's channel/device ({de: "Stehlampe", ru: "Торшер"}), null for a plain one. */
+    autoNames?: Record<string, string> | null;
     type: string;
     room: string;
     stateIds: string[];

@@ -18,7 +18,9 @@ export type DiscardReason =
     /** sound, but never loud enough for the speech threshold */
     | 'silence'
     /** speech by level, but the recognition returned no text */
-    | 'empty-stt';
+    | 'empty-stt'
+    /** the device asked to check its wake word, and the recognition did not hear it (the TV, a conversation) */
+    | 'wake-rejected';
 
 export interface DiscardedCapture {
     device: string;

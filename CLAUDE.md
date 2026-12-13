@@ -19,13 +19,54 @@ Langfristig sollen auch TTS/STT-Engines, Satelliten-Audio und Wake-Word hier hin
 Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`).
 
 **Fertig:**
-- **`satellites.<id>.unreach`** (Issue #60, ioBroker-Bot, 2026-12-10; Branch `feat/esphome-satellite-active`, nicht
-  live): Rolle `indicator.maintenance.unreach` = `!alive` — type-detector (vis, iot) liest nur diese, `alive`
+- **Gerätenamen in mehreren Sprachen** (Nutzerwunsch 2026-12-13: Präsentationen auf Deutsch, selbst lieber Russisch;
+  nicht committet, nicht live). `src/lib/deviceNames.ts`: `nameLanguages` (Stimme/System + Wake-Word-Sprachen),
+  `requestNameLanguage` (Sprache der Frage, sonst Wake-Word-Sprache), `otherLanguageAliases` (Namen der anderen
+  Sprachen per `NluDevice.key` = `deviceKey` als Aliase auf den Namen der Anfrage-Sprache), `otherLanguageNames`.
+  `main.ts`: NLU-Gerätemodell **pro Sprache** gecacht (`nluDevices`/`lastNluDevices` = Maps), `namedModels()`,
+  `tryLocalNlu` mit den Fremdsprachen-Aliasen, STT-Hints in der Sprache des Satelliten (ESPHome `getHints(language)`),
+  Cloud-Geräteliste `Торшер / Stehlampe`. `resolveDeviceName`: ein smartName ohne Eintrag der Sprache weicht einem
+  übersetzten `common.name` mit ihr. **Alle Namen übersetzen** (Reiter Geräte, ersetzt „Alle fehlenden übersetzen“,
+  das blind `smartName[voiceLanguage]` schrieb): `src/lib/nameTranslation.ts` (`translationTarget` = smartName, wo das
+  Gerät einen hat, sonst `common.name` von `nameObjectOf` (Parent bzw. Device wie iot) als übersetzter Name;
+  übersprungen: schon benannt / andere Schrift / ohne Namen; `translationPrompt` JSON-Liste, `parseTranslations`),
+  sendTo `translateDeviceNames {from,to}` → Vorschläge (je 40 Namen eine Anfrage, `LlmAgent.ask1`, ohne eigenes LLM
+  pi-agent mit Konversation `assistant-device-names` — auch `translateName` pro Zeile), `saveDeviceNames {from,to,items}`
+  prüft jeden Ort neu, `listCache.clear()`. `getDevices` liefert `autoNames` (übersetzter Name des Objekts), `nameFor`
+  in der GUI zählt ihn als Name der Sprache. Dialog mit Sprachwahl, Tabelle (Haken, Übersetzung editierbar).
+  **smart-text2command** (Fork `feat/russian`, a631ffb, in PR #28): `DeviceRecord.names` (übersetzter `common.name`),
+  `deviceNames`/`deviceLabel` in `src/devices/DeviceNames.ts` — Treffer in jeder Sprache, Antwort in der der Anfrage.
+  Tests: `deviceNames.test.js`, `nameTranslation.test.js`; dort `test/DeviceNames.test.ts`. Dialog nicht im Admin
+  geöffnet, nicht gegen ein echtes LLM gelaufen.
+- **Zweite Prüfung des Wake-Words per Spracherkennung** (Nutzerwunsch 2026-12-13: Tablet mit AVA sprang auf
+  „hey_luna“ beim Fernsehen an, pi-agent beantwortete die Doku; der Nutzer baut AVA in die ioBroker.visu-App ein;
+  nicht committet, nicht live, die App-Seite fehlt noch). Vertrag: Gerät erkennt selbst, ohne Ton, startet mit
+  `flags` `USE_WAKE_WORD` (2) + `wake_word_phrase` und schickt ~1,5 s **vor** der Erkennung zuerst (Ringpuffer).
+  `esphome.ts`: nur bei neuem Wake (nicht Folge/Dialog/Frage) → `RUN_START`, `WAKE_WORD_START`, `Capture.wakeCheck`
+  `pending` → nach `WAKE_CHECK_MS` 2 s Audio oder einem Ende des Detektors (`pendingEnd`, Ende wartet auf die
+  Prüfung) `checkWakeWord`: STT auf den Anfang (ohne Hints — Whisper schreibt die Phrase sonst in Rauschen),
+  `wakeCheck.ts` `afterWakePhrase` (Klang statt Schreibweise: Kyrillisch transliteriert, y/j→i, ai/ei, Doppel-
+  buchstaben, Wörter ohne Leerzeichen verglichen, Editierdistanz ≤ ¼). Ja → `WAKE_WORD_END`/`STT_START`/
+  `STT_VAD_START`; Rest nach der Phrase da = „ein Atemzug“ (`stripWake`, Phrase später aus dem Text), sonst
+  Aufnahme neu ab hier (Detektor mit Chirp-Skip). Nein → `ERROR wake-word-timeout` (ESPHome still) + `RUN_END`,
+  Aufnahme `wake-rejected`. STT-Fehler = als gesagt. `VadReport.wakeCheck` im Trace. Doku `docs/{en,de}.md` §8.
+  Tests: `wakeCheck.test.js`, `esphome.test.js` (Fake `autoWake:false`, `startPipeline(…, flags)`).
+- **Wake-Word: Antwort des Geräts abwarten** (Feldbericht 2026-12-13: Tablet = App „Android Voice Assistant“ übernimmt
+  keine angebotenen Wake-Words, der Dialog meldete trotzdem „ist aktiv“ und blendete die mitgelieferten aus; nicht
+  committet, nicht live). `esphome.ts`: pro Konfig-Anfrage `ConfigCheck {check, offered, done}`,
+  `WakeWordConfig.ownWords` (Angebote gemacht, keins gelistet = false; Anfrage ohne Angebote behält den alten Wert),
+  einmal Info-Log, die Warnung „could not activate“ nennt dann den Grund; `setWakeWords(device, ids, onAnswer?)`,
+  offline/Neuverbindung → `null`. `main.installBundledWakeWord` wartet per `switchWakeWords` (`WAKE_WORD_ANSWER_MS`
+  20 s): `activated` nur laut Gerät, sonst `pending` bzw. `ownWords`; `availableWakeWords`-JSON trägt `ownWords`.
+  GUI: „warte auf das Gerät…“, dann aktiv / nicht übernommen / nimmt keine aus ioBroker; bei `ownWords: false` statt
+  Mitgeliefert-Zeile und Upload-Knopf ein Hinweis. Tests: `esphome.test.js` (Fake `takesOffers: false`).
+- **`satellites.<id>.unreach`** (Issue #60, ioBroker-Bot, 2026-12-10; PR #61, released als 1.19.0 am
+  2026-12-10, nicht live): Rolle `indicator.maintenance.unreach` = `!alive` — type-detector (vis, iot) liest nur diese, `alive`
   (`indicator.reachable`, veraltet) bleibt. `main.setSatelliteAlive(id, alive)` schreibt beide und legt das Objekt
   einmal pro Prozess an (`satUnreachEnsured`, auch für alte Satelliten, die nur `showSwitchedOffEsphomeSatellites`
   anfasst). Ohne Test (main).
-- **ESPHome-Satelliten ausschaltbar** (Nutzerwunsch 2026-12-09: „чек-боксом, чтоб ненужные на время отключать“; Commit
-  1470d5e auf Branch `feat/esphome-satellite-active`, nicht gepusht, nicht live). Spalte `enabled` (Checkbox „Active“, Default true) vorn in `esphomeDevices`;
+- **ESPHome-Satelliten ausschaltbar** (Nutzerwunsch 2026-12-09: „чек-боксом, чтоб ненужные на время отключать“; PR #61,
+  released als 1.19.0 am 2026-12-10, nicht live). Spalte `enabled` (Checkbox „Active“, Default true) vorn in `esphomeDevices`;
   `esphome.ts` `esphomeDeviceEnabled` (fehlt = an, nur `false`/`'false'`/0 = aus) und `withEnabledColumn` →
   `main.migrateConfig()` schreibt einmal `enabled: true` in alte Zeilen (sonst zeigt die json-config-Checkbox sie leer,
   obwohl sie laufen) → ein Neustart nach dem Update. `startEsphome`: `removeStaleEsphomeSatellites` bekommt **alle**
@@ -229,7 +270,7 @@ Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`
   alle Aktionen `accepted` → Ton statt Satz), `clarification` → Frage (pro Quelle gemerkt, 5 min wie dort),
   `INVALID_SELECTION` → als neue Anfrage weiter, `rejected` (UNCLEAR_INTENT, UNKNOWN_ROOM, ACTION_NOT_APPROVED …) und
   `error` PROCESSING_ERROR → nächste Stufe, anderer `error` mit Text → Antwort (er hat es versucht). „Unsupported
-  language“ → Sprache bis Neustart nicht mehr gefragt (er kann nur de/en). `main.ts`: Rückfrage-Antwort in
+  language“ → Sprache bis Neustart nicht mehr gefragt (er kann nur de/en; Russisch im Fork `GermanBluefox/ioBroker.smart-text2command`, Branch `feat/russian`, PR oweitman/ioBroker.smart-text2command#28 (2026-12-13, offen)). `main.ts`: Rückfrage-Antwort in
   `produceAnswer` **vor** Routinen/Regeln (`hasQuestion` → `reply` ohne `language`); in `answerLocally` **nach** den
   Regeln (`ask`), die im t2c-Modus nur `ASSISTANT_ACTIONS` behalten (Timer/Wecker/Zeit/Wetter/Lautstärke) — enthält
   ein Satz einen Geräte-Intent, gehen die Regeln ganz raus. Frage → Antwort + `[[LISTEN]]` (Mikro auf). Eigene

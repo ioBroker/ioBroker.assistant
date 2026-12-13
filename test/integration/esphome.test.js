@@ -501,6 +501,10 @@ function fakeDevice({
     stopAfterVadEndMs = 0,
     screen = false,
     lights = false,
+    // false: a firmware without external wake words (the Android app) — it ignores every offer
+    takesOffers = true,
+    // false: no wake word of its own right after subscribing (the test starts every pipeline itself)
+    autoWake = true,
     // longer streams than this are a server that never stops the microphone
     maxStreamMs = 10000,
 }) {
@@ -557,11 +561,12 @@ function fakeDevice({
          * microphone after a reply with continue_conversation too. The microphone hears only the room, or with
          * `speech` the chirp and speech like after a wake word.
          */
-        state.startPipeline = (phrase = '', speech = false) => {
+        state.startPipeline = (phrase = '', speech = false, flags = 0) => {
             elapsed = speech ? 0 : chirpMs + speechMs;
             speakFrom = -1;
             const m = new pb.VoiceAssistantRequest();
             m.setStart(true);
+            m.setFlags(flags);
             m.setWakeWordPhrase(phrase);
             send(m);
         };
@@ -865,7 +870,7 @@ function fakeDevice({
                 reply.setFriendlyName('Fake Speaker');
                 reply.setModel('fake');
                 send(reply);
-            } else if (name === 'SubscribeVoiceAssistantRequest') {
+            } else if (name === 'SubscribeVoiceAssistantRequest' && autoWake) {
                 setTimeout(() => {
                     const wake = new pb.VoiceAssistantRequest();
                     wake.setStart(true);
@@ -942,7 +947,7 @@ function fakeDevice({
                 // Each request replaces the offer; only microWakeWord models are taken.
                 state.externals = message
                     .getExternalWakeWordsList()
-                    .filter(w => w.getModelType() === 'micro')
+                    .filter(w => takesOffers && w.getModelType() === 'micro')
                     .map(w => ({
                         id: w.getId(),
                         phrase: w.getWakeWord(),
@@ -2085,6 +2090,176 @@ test('a wake word the device cannot download is reported, and the old selection 
         warnings.some(w => w.includes('could not activate') && w.includes(word.id)),
         `expected a warning, got: ${warnings.join(' | ')}`,
     );
+});
+
+test('switching on an uploaded wake word reports the answer of the device', async t => {
+    const word = prepareWakeWord({ model: microModel('e'), fileName: 'hey_bro.tflite' }, 'en');
+    const offers = [];
+    const { satellites, reported, name } = await connectedSatellite(t, {}, { externalWakeWords: () => offers }, media =>
+        offers.push(offerFor(media, word)),
+    );
+    assert.equal(reported.at(-1).ownWords, true, 'the device lists the offered word');
+
+    const answer = await new Promise(resolve => satellites.setWakeWords(name, ['okay_nabu', word.id], resolve));
+    assert.deepEqual(answer.active, ['okay_nabu', word.id], 'the answer comes after the download');
+});
+
+test('a device that ignores offered wake words is recognised', async t => {
+    const warnings = [];
+    const word = prepareWakeWord({ model: microModel('f'), fileName: 'hey_bro.tflite' }, 'en');
+    const offers = [];
+    const { device, satellites, reported, name } = await connectedSatellite(
+        t,
+        { takesOffers: false },
+        { externalWakeWords: () => offers, log: { ...silentLog, warn: msg => warnings.push(msg) } },
+        media => offers.push(offerFor(media, word)),
+    );
+    assert.equal(reported.at(-1).ownWords, false, 'offered, but not listed');
+    assert.equal(satellites.wakeWords(name).ownWords, false);
+
+    const answer = await new Promise(resolve => satellites.setWakeWords(name, ['okay_nabu', word.id], resolve));
+    assert.deepEqual(answer.active, ['okay_nabu'], 'the device keeps its own selection');
+    assert.equal(answer.ownWords, false);
+    assert.equal(device.downloads.length, 0);
+    assert.ok(
+        warnings.some(w => w.includes(word.id) && w.includes('does not take wake words from ioBroker')),
+        `expected the reason in the warning, got: ${warnings.join(' | ')}`,
+    );
+
+    // A request without offers says nothing about it: the device stays known as one that ignores them.
+    offers.length = 0;
+    satellites.refreshWakeWords();
+    await new Promise(resolve => setTimeout(resolve, 300));
+    assert.equal(reported.at(-1).ownWords, false);
+});
+
+test('a device without offers leaves it open whether it takes them', async t => {
+    const { reported } = await connectedSatellite(t, {}, { externalWakeWords: () => [] });
+    assert.equal(reported.at(-1).ownWords, undefined);
+});
+
+test('a wake-word answer that cannot come any more is reported as null', async t => {
+    const { satellites, name } = await connectedSatellite(t);
+    const answer = new Promise(resolve => satellites.setWakeWords(name, ['okay_nabu'], resolve));
+    // Stopped before the device could answer: nobody waits for an answer forever.
+    await satellites.stop();
+    assert.equal(await answer, null);
+});
+
+// ── second check of the wake word (USE_WAKE_WORD) ───────────────────────────
+
+/** `VoiceAssistantRequestFlag.USE_WAKE_WORD` */
+const USE_WAKE_WORD = 2;
+
+/**
+ * A satellite that asks to check its wake word. Its recording starts before the detection: `chirpMs` is the wake word,
+ * `speechMs` what follows in the same breath. The speech recognition answers from `transcripts` in turn (an Error
+ * throws).
+ */
+async function checkedSatellite(t, transcripts, deviceOpts = {}) {
+    const device = fakeDevice({ autoWake: false, ...deviceOpts });
+    const port = await device.listen();
+    const media = new MediaServer({ port: 0, log: silentLog });
+    await media.start();
+    const asked = [];
+    const discarded = [];
+    const sttAudioMs = [];
+    const satellites = new EsphomeSatellites({
+        devices: [{ ip: '127.0.0.1', port, room: 'Salon' }],
+        language: 'ru',
+        stt: {
+            transcribe: async pcm => {
+                sttAudioMs.push(pcm.length / 32);
+                const next = transcripts.shift() ?? '';
+                if (next instanceof Error) {
+                    throw next;
+                }
+                return next;
+            },
+        },
+        tts: { synthesize: async text => ({ pcm: Buffer.alloc(text.length * 32), sampleRate: 16000 }) },
+        answer: async (question, ctx) => {
+            asked.push({ question, ctx });
+            return 'Готово.';
+        },
+        onDiscarded: capture => discarded.push(capture),
+        media,
+        silenceMs: 300,
+        log: silentLog,
+    });
+    t.after(async () => {
+        await satellites.stop();
+        await media.stop();
+        await device.close();
+    });
+    await satellites.start();
+    await waitFor(() => satellites.devices().length === 1, 'the connection');
+    return { device, asked, discarded, sttAudioMs };
+}
+
+const eventTypes = device => device.events.map(e => e.type);
+
+test('a checked wake word said in one breath with the request: confirmed, then cut from the text', async t => {
+    const { device, asked, sttAudioMs } = await checkedSatellite(t, ['Алиса, включи', 'Алиса, включи свет']);
+    device.startPipeline('Alisa', true, USE_WAKE_WORD);
+    await waitFor(() => asked.length === 1, 'the request');
+
+    assert.equal(asked[0].question, 'включи свет', 'the wake word is not part of the request');
+    assert.equal(asked[0].ctx.wakeWord, 'Alisa');
+    assert.deepEqual(asked[0].ctx.vad.wakeCheck && asked[0].ctx.vad.wakeCheck.heard, 'Алиса, включи');
+    assert.ok(sttAudioMs[0] <= 2000, `the check hears only the start, got ${sttAudioMs[0]} ms`);
+    const types = eventTypes(device);
+    assert.deepEqual(types.slice(0, 2), [1, 9], 'RUN_START, WAKE_WORD_START — nothing to hear yet');
+    assert.ok(types.indexOf(10) > 1, 'WAKE_WORD_END only after the check');
+    assert.ok(types.indexOf(3) > types.indexOf(10), 'STT_START after it');
+});
+
+test('a checked wake word alone: the request after the acknowledgement is recorded on its own', async t => {
+    const { device, asked } = await checkedSatellite(t, ['Алиса', 'включи свет'], { speechMs: 0 });
+    device.startPipeline('Alisa', true, USE_WAKE_WORD);
+    await waitFor(() => device.events.some(e => e.type === 10), 'WAKE_WORD_END');
+    await sleep(150); // the acknowledgement plays; then the user speaks
+    device.speak(1500);
+    await waitFor(() => asked.length === 1, 'the request');
+
+    assert.equal(asked[0].question, 'включи свет');
+    assert.equal(asked[0].ctx.vad.wakeCheck.confirmed, true);
+});
+
+test('a wake word the check does not hear: no answer, not a sound', async t => {
+    const tv = 'Mitten in der Ecke ist, die wohl wie kaum eine andere das Bild verkörpert';
+    const { device, asked, discarded, sttAudioMs } = await checkedSatellite(t, [tv], { speechMs: 3000 });
+    device.startPipeline('hey_luna', true, USE_WAKE_WORD);
+    await waitFor(() => device.events.some(e => e.type === 2), 'RUN_END');
+    await sleep(100);
+
+    const types = eventTypes(device);
+    assert.ok(!types.includes(10), 'no WAKE_WORD_END: the device never acknowledges the wake word');
+    assert.ok(!types.includes(3) && !types.includes(7), 'no speech recognition, no reply');
+    const error = device.events.find(e => e.type === 0);
+    assert.equal(error && error.data.code, 'wake-word-timeout', 'the code ESPHome takes without an error sound');
+    assert.equal(asked.length, 0, 'nobody is asked');
+    assert.equal(sttAudioMs.length, 1, 'the recognition ran once, for the check');
+    assert.equal(discarded[0].reason, 'wake-rejected');
+    assert.equal(discarded[0].vad.wakeCheck.heard, tv);
+    assert.equal(discarded[0].wakeWord, 'hey_luna');
+});
+
+test('a recognition that fails during the check does not make the satellite deaf', async t => {
+    const { device, asked } = await checkedSatellite(t, [new Error('STT down'), 'Алиса, включи свет']);
+    device.startPipeline('Alisa', true, USE_WAKE_WORD);
+    await waitFor(() => asked.length === 1, 'the request');
+    assert.equal(asked[0].question, 'включи свет');
+    assert.equal(asked[0].ctx.vad.wakeCheck.error, 'STT down');
+});
+
+test('without the flag nothing is checked', async t => {
+    const { device, asked, sttAudioMs } = await checkedSatellite(t, ['включи свет']);
+    device.startPipeline('Alisa', true);
+    await waitFor(() => asked.length === 1, 'the request');
+    assert.equal(sttAudioMs.length, 1);
+    assert.equal(asked[0].ctx.vad.wakeCheck, undefined);
+    assert.deepEqual(eventTypes(device).slice(0, 2), [1, 10], 'RUN_START, WAKE_WORD_END at once');
 });
 
 // ── device settings (entities) ──────────────────────────────────────────────

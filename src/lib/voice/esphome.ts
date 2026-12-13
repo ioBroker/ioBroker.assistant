@@ -21,6 +21,15 @@
  * Two consequences shape this file: end-of-speech detection is ours (`vad.ts`), and the spoken reply
  * has to be reachable over HTTP (`mediaServer.ts`) rather than streamed down the socket.
  *
+ * A satellite may ask for a **second check of its wake word** (a satellite app, against false wakes by the TV):
+ *
+ *   device  →  VoiceAssistantRequest{start, flags: USE_WAKE_WORD, wake_word_phrase}
+ *   we      →  VoiceAssistantResponse{port:0}, RUN_START, WAKE_WORD_START
+ *   device  →  VoiceAssistantAudio …   from ~1.5 s *before* its detection, so the wake word is in it; no sound yet
+ *   we      →  the start goes through the speech recognition (`wakeCheck.ts`), then either
+ *              WAKE_WORD_END, STT_START, STT_VAD_START — now the device acknowledges the wake word — and on as above,
+ *              or ERROR{wake-word-timeout}, RUN_END — dropped without a sound
+ *
  * The first one also makes the **dialog mode** possible ({@link EsphomeConnection.setDialog}): the device streams as
  * long as we do not end the utterance, so while nobody speaks the detector just starts over, and every reply asks the
  * device to open its microphone again (`continue_conversation`). Talking goes on without a wake word until the mode
@@ -52,6 +61,7 @@ import type { SpokenInfo, TtsEngine } from './tts';
 import type { SatelliteState } from './protocol';
 import { confirmationTone } from './tone';
 import type { WakeWordPurpose } from './wakeWordLanguage';
+import { afterWakePhrase } from './wakeCheck';
 
 /** `VoiceAssistantEvent` (api.proto) — the subset we emit. */
 const EVENT = {
@@ -64,6 +74,7 @@ const EVENT = {
     INTENT_END: 6,
     TTS_START: 7,
     TTS_END: 8,
+    WAKE_WORD_START: 9,
     WAKE_WORD_END: 10,
     STT_VAD_START: 11,
     STT_VAD_END: 12,
@@ -71,6 +82,16 @@ const EVENT = {
 
 /** `SubscribeVoiceAssistantRequest.flags`: audio over the API socket instead of a UDP side channel. */
 const SUBSCRIBE_API_AUDIO = 1;
+/** `VoiceAssistantRequest.flags` (`VoiceAssistantRequestFlag`): the server is to detect — here: check — the wake word. */
+const REQUEST_USE_WAKE_WORD = 2;
+/**
+ * How much of the recording the second check of a wake word hears. The device sends ~1.5 s from before its detection
+ * first, all at once; the rest is live, for a wake word the detection fired on before it was over. A recording that
+ * ends earlier (the speech ended) is checked at once.
+ */
+const WAKE_CHECK_MS = 2000;
+/** Ends a run whose wake word the check did not confirm. ESPHome takes this code silently: no error sound. */
+const WAKE_REJECTED_ERROR = { code: 'wake-word-timeout', message: 'The wake word was not confirmed' };
 /** ESPHome voice satellites always capture at 16 kHz mono 16-bit. */
 const MIC_SAMPLE_RATE = 16000;
 /**
@@ -401,7 +422,8 @@ export interface EsphomeSatellitesOptions {
      */
     wakeWordPurpose?: (phrase: string, config: WakeWordConfig | null) => WakeWordPurpose;
     /** Optional STT vocabulary hints (device/room names) to bias recognition; re-read per utterance. */
-    getHints?: () => string[] | Promise<string[]>;
+    /** `language`: the one the recognition listens in (the wake word's), for the names in it */
+    getHints?: (language: string) => string[] | Promise<string[]>;
     /** Where spoken replies are published for the device to fetch. */
     media: MediaHost;
     /**
@@ -494,6 +516,22 @@ export interface WakeWordConfig {
     available: { id: string; phrase: string; languages: string[] }[];
     /** How many may listen at once — 2 on the ThirdReality speaker, which has a sensitivity per slot. */
     max: number;
+    /**
+     * Whether the device takes the wake words offered from ioBroker: true = it lists offered ones, false = it was
+     * offered some and listed none of them (its firmware has no external wake words, like the Android app),
+     * undefined = nothing was offered yet.
+     */
+    ownWords?: boolean;
+}
+
+/** One configuration request in flight, see {@link EsphomeConnection.configChecks}. */
+interface ConfigCheck {
+    /** Ids a preceding `SetConfiguration` asked for — warned about if the answer lacks them; null = just a read. */
+    check: string[] | null;
+    /** Ids of the wake words this request offered. */
+    offered: string[];
+    /** Called with the answer, or with null when the connection went away before it came. */
+    done?: (config: WakeWordConfig | null) => void;
 }
 
 /** `VoiceAssistantTimerEvent` in api.proto. */
@@ -563,13 +601,18 @@ export class EsphomeSatellites {
     /**
      * Choose which wake words listen on one satellite. Ids come from {@link WakeWordConfig.available};
      * the device stores the selection itself, so it survives a restart of the adapter.
+     *
+     * @param device device name
+     * @param ids wake-word ids to listen for
+     * @param onAnswer gets the configuration the device answers with (null: the connection dropped before)
+     * @returns false when the satellite is not connected
      */
-    setWakeWords(device: string, ids: string[]): boolean {
+    setWakeWords(device: string, ids: string[], onAnswer?: (config: WakeWordConfig | null) => void): boolean {
         const target = this.connections.find(c => c.online && c.deviceName === device);
         if (!target) {
             return false;
         }
-        target.setWakeWords(ids);
+        target.setWakeWords(ids, onAnswer);
         return true;
     }
 
@@ -676,6 +719,17 @@ interface Capture {
     closed: boolean;
     /** Opened in dialog mode: while nobody speaks, the detector starts over instead of ending the run. */
     dialog: boolean;
+    /**
+     * Second check of the wake word ({@link REQUEST_USE_WAKE_WORD}): `none` = not asked for, `pending` = collecting
+     * the start of the recording, `running` = the speech recognition hears it, `passed` = confirmed.
+     */
+    wakeCheck: 'none' | 'pending' | 'running' | 'passed';
+    /** How the recording ended while its wake word was not confirmed yet — acted on once it is. */
+    pendingEnd?: CaptureEnd;
+    /** The recording starts with the wake word (said in one breath with the request): it is cut from the text. */
+    stripWake: boolean;
+    /** What the check heard, for the trace and the diagnosis recording. */
+    wakeCheckReport?: VadReport['wakeCheck'];
 }
 
 /** One satellite: socket lifecycle, handshake, and the voice pipeline. */
@@ -708,10 +762,11 @@ class EsphomeConnection {
     private lastWakePhrase = '';
     /**
      * One entry per configuration request in flight, in send order (the device answers each one, in
-     * order): the ids a preceding `SetConfiguration` asked for, or null. The read-back is the only
-     * failure signal the device gives.
+     * order). The read-back is the only failure signal the device gives.
      */
-    private configChecks: (string[] | null)[] = [];
+    private configChecks: ConfigCheck[] = [];
+    /** {@link WakeWordConfig.ownWords} of the last answer — kept for answers to requests without offers. */
+    private previousOwnWords: boolean | undefined;
     /** Everything else the device exposes — rebuilt from scratch on every reconnect. */
     readonly entities = new EntityRegistry();
 
@@ -834,7 +889,7 @@ class EsphomeConnection {
         // The device re-announces everything after a reconnect, and the keys are not stable across
         // reboots, so starting from a clean slate is the only safe option.
         this.entities.clear();
-        this.configChecks = [];
+        this.dropConfigChecks();
         this.displayLanguageChecked = false;
         const noise = this.psk ? new NoiseClient(this.psk) : null;
         this.noise = noise;
@@ -938,10 +993,18 @@ class EsphomeConnection {
     }
 
     private setOffline(): void {
+        this.dropConfigChecks();
         if (this.online) {
             this.online = false;
             this.opts.onStatus?.(this.deviceName, this.room, 'offline', this.address);
         }
+    }
+
+    /** Forget the configuration requests in flight: their answers will not come over this connection. */
+    private dropConfigChecks(): void {
+        const pending = this.configChecks;
+        this.configChecks = [];
+        pending.forEach(c => c.done?.(null));
     }
 
     private status(state: SatelliteState): void {
@@ -1093,6 +1156,7 @@ class EsphomeConnection {
                 // A custom wake word the device already downloaded is listed twice: once from its own
                 // model folder and once from our offer.
                 const seen = new Set<string>();
+                const requested = this.configChecks.shift();
                 this.wakeWordConfig = {
                     active: config.getActiveWakeWordsList(),
                     available: config
@@ -1105,6 +1169,20 @@ class EsphomeConnection {
                         .filter(w => !seen.has(w.id) && !!seen.add(w.id)),
                     max: activeWakeWordLimit(config.getMaxActiveWakeWords(), this.manufacturer),
                 };
+                // The device replaces its offered list with every request and lists what it took; one that lists
+                // none of the offered words cannot take them. A request without offers says nothing about that.
+                const offered = requested?.offered ?? [];
+                const ownWords = offered.length
+                    ? offered.some(id => this.wakeWordConfig?.available.some(w => w.id === id))
+                    : this.previousOwnWords;
+                this.wakeWordConfig.ownWords = ownWords;
+                if (ownWords === false && this.previousOwnWords !== false) {
+                    this.opts.log.info(
+                        `ESPHome ${this.deviceName}: does not take wake words from ioBroker — it lists none of the ` +
+                            `offered ones (${offered.join(', ')}), only its own`,
+                    );
+                }
+                this.previousOwnWords = ownWords;
                 if (this.wakeWordConfig.max !== config.getMaxActiveWakeWords() && !this.limitLogged) {
                     this.limitLogged = true;
                     this.opts.log.info(
@@ -1117,17 +1195,20 @@ class EsphomeConnection {
                 this.opts.log.info(
                     `ESPHome ${this.deviceName}: wake words ${active}${available.length ? ` (available: ${available.join(', ')})` : ''}`,
                 );
-                const requested = this.configChecks.shift();
-                const missing = requested?.filter(id => !this.wakeWordConfig?.active.includes(id)) ?? [];
+                const missing = requested?.check?.filter(id => !this.wakeWordConfig?.active.includes(id)) ?? [];
                 if (missing.length) {
                     // The device answers a model it cannot fetch or load with silence, not an error.
+                    const why =
+                        ownWords === false
+                            ? 'The device does not take wake words from ioBroker, only its own.'
+                            : `For an uploaded wake word the device must reach ${this.mediaUrl('/')} and the model ` +
+                              `must be a microWakeWord .tflite.`;
                     this.opts.log.warn(
-                        `ESPHome ${this.deviceName}: could not activate wake word(s) ${missing.join(', ')}. ` +
-                            `For an uploaded wake word the device must reach ${this.mediaUrl('/')} and the model ` +
-                            `must be a microWakeWord .tflite.`,
+                        `ESPHome ${this.deviceName}: could not activate wake word(s) ${missing.join(', ')}. ${why}`,
                     );
                 }
                 this.opts.onWakeWords?.(this.deviceName, this.room, this.wakeWordConfig);
+                requested?.done?.(this.wakeWordConfig);
                 return;
             }
 
@@ -1420,6 +1501,9 @@ class EsphomeConnection {
             // a conversation that starts without a wake word: the voice language, not the one of an old conversation
             this.endConversation();
         }
+        // The device detected the wake word and asks us to check it: its recording starts shortly before the
+        // detection, with the wake word in it. Only a new wake has one to check.
+        const checkWake = !followUp && (request.getFlags() & REQUEST_USE_WAKE_WORD) !== 0;
 
         this.opts.log.debug(
             `ESPHome ${this.deviceName}: ${
@@ -1429,7 +1513,7 @@ class EsphomeConnection {
                       ? 'dialog'
                       : followUp
                         ? 'follow-up'
-                        : `wake "${phrase}"`
+                        : `wake "${phrase}"${checkWake ? ' — checking it' : ''}`
             }`,
         );
 
@@ -1443,7 +1527,8 @@ class EsphomeConnection {
 
         this.capture = {
             chunks: [],
-            detector: this.speechDetector(followUp, dialog, WAKE_CHIRP_MS),
+            // A checked wake word has no chirp at the start: the device acknowledges it only once it is confirmed.
+            detector: this.speechDetector(followUp, dialog, checkWake ? 0 : WAKE_CHIRP_MS),
             conversationId: request.getConversationId(),
             wakeWord: followUp ? '' : phrase,
             answersQuestion,
@@ -1453,8 +1538,16 @@ class EsphomeConnection {
             lastAudioAt: 0,
             closed: false,
             dialog,
+            wakeCheck: checkWake ? 'pending' : 'none',
+            stripWake: false,
         };
 
+        if (checkWake) {
+            // Nothing to hear or see before the check: the device waits for WAKE_WORD_END (see checkWakeWord).
+            this.event(EVENT.RUN_START);
+            this.event(EVENT.WAKE_WORD_START);
+            return;
+        }
         this.status('listening');
         this.event(EVENT.RUN_START);
         if (!followUp) {
@@ -1663,7 +1756,21 @@ class EsphomeConnection {
             return;
         }
         const chunk = Buffer.from(audio.getData_asU8());
-        if (chunk.length) {
+        if (chunk.length && (capture.wakeCheck === 'pending' || capture.wakeCheck === 'running')) {
+            // The wake word is not confirmed yet: keep listening, but act on an end only once the check said yes.
+            capture.lastAudioAt = Date.now();
+            capture.chunks.push(chunk);
+            if (!capture.pendingEnd) {
+                capture.pendingEnd = capture.detector.push(chunk) || undefined;
+            }
+            const bytes = capture.chunks.reduce((sum, c) => sum + c.length, 0);
+            if (
+                capture.wakeCheck === 'pending' &&
+                (capture.pendingEnd || bytes >= ((WAKE_CHECK_MS * MIC_SAMPLE_RATE) / 1000) * 2)
+            ) {
+                void this.checkWakeWord(capture);
+            }
+        } else if (chunk.length) {
             capture.lastAudioAt = Date.now();
             capture.chunks.push(chunk);
             const end = capture.detector.push(chunk);
@@ -1694,7 +1801,8 @@ class EsphomeConnection {
     /** End a capture whose device stopped sending audio without ending the stream. */
     private checkStall(): void {
         const capture = this.capture;
-        if (!capture || capture.closed) {
+        // An end already noted waits for the check of the wake word — no need to note it every 250 ms.
+        if (!capture || capture.closed || capture.pendingEnd) {
             return;
         }
         const now = Date.now();
@@ -1709,6 +1817,99 @@ class EsphomeConnection {
             } without ending the stream — closing the utterance after ${(quietMs / 1000).toFixed(1)} s of nothing`,
         );
         void this.finishCapture('stall');
+    }
+
+    /**
+     * Second check of a wake word the device detected: the start of the recording — which carries the wake word —
+     * goes through the speech recognition, and the phrase has to be in its text. Confirmed: the device hears
+     * WAKE_WORD_END and acknowledges the wake word only now. Not confirmed: the run ends without a sound.
+     *
+     * A request said in one breath ("Alisa, turn on the light") is in the recording already and stays; when only the
+     * wake word was said, the request comes after the acknowledgement, and the recording starts over there.
+     */
+    private async checkWakeWord(capture: Capture): Promise<void> {
+        capture.wakeCheck = 'running';
+        const phrase = capture.wakeWord;
+        const pcm = Buffer.concat(capture.chunks);
+        const window = pcm.subarray(0, Math.min(pcm.length, ((WAKE_CHECK_MS * MIC_SAMPLE_RATE) / 1000) * 2));
+        const started = Date.now();
+        let heard = '';
+        let error: string | undefined;
+        try {
+            if (window.length) {
+                const speech = prepareForStt(window, MIC_SAMPLE_RATE, {
+                    startMs: 0,
+                    endLevel: capture.detector.endLevel,
+                });
+                // No hints: Whisper writes a word it was given into noise, and the phrase is exactly what must not be
+                // made up.
+                heard = (await this.opts.stt.transcribe(speech.pcm, MIC_SAMPLE_RATE, this.speechLanguage())).trim();
+            }
+        } catch (e) {
+            error = (e as Error).message;
+        }
+        if (capture !== this.capture || capture.closed) {
+            return; // stopped meanwhile
+        }
+        // A failing recognition would fail the request too; it is no reason to stay deaf.
+        const rest = error ? '' : afterWakePhrase(heard, phrase);
+        const confirmed = rest !== null;
+        capture.wakeCheckReport = { heard, ms: Date.now() - started, confirmed, ...(error ? { error } : {}) };
+        if (!confirmed) {
+            this.rejectWake(capture);
+            return;
+        }
+        if (error) {
+            this.opts.log.warn(
+                `ESPHome ${this.deviceName}: checking the wake word failed (${error}) — taking it as said`,
+            );
+        } else {
+            this.opts.log.debug(
+                `ESPHome ${this.deviceName}: wake word "${phrase}" confirmed in ${capture.wakeCheckReport.ms} ms ("${heard}")`,
+            );
+        }
+        capture.wakeCheck = 'passed';
+        if (rest || error) {
+            capture.stripWake = true;
+        } else {
+            capture.chunks = [];
+            // now with the chirp: the device acknowledges the wake word right after WAKE_WORD_END
+            capture.detector = this.speechDetector(false, false, WAKE_CHIRP_MS);
+            // what the old detector said was about the wake word; the end of the stream still counts
+            if (capture.pendingEnd !== 'stream' && capture.pendingEnd !== 'stall') {
+                capture.pendingEnd = undefined;
+            }
+            clearTimeout(capture.timer);
+            capture.timer = this.pipelineTimer(false);
+        }
+        this.status('listening');
+        this.event(EVENT.WAKE_WORD_END, { wake_word_phrase: phrase });
+        this.event(EVENT.STT_START);
+        this.event(EVENT.STT_VAD_START);
+        if (capture.pendingEnd) {
+            void this.finishCapture(capture.pendingEnd);
+        }
+    }
+
+    /** End a run whose wake word the check did not confirm — without a sound, and without asking anybody. */
+    private rejectWake(capture: Capture): void {
+        capture.closed = true;
+        this.capture = null;
+        clearTimeout(capture.timer);
+        clearInterval(capture.stallCheck);
+        const report = capture.wakeCheckReport;
+        this.opts.log.info(
+            `ESPHome ${this.deviceName}: wake word "${capture.wakeWord}" not confirmed — the speech recognition heard ` +
+                `${report?.heard ? `"${report.heard}"` : 'nothing'}; no answer`,
+        );
+        this.discard(capture, Buffer.concat(capture.chunks), 'wake-rejected', {
+            ...capture.detector.report(),
+            end: capture.pendingEnd,
+            wakeCheck: report,
+        });
+        this.event(EVENT.ERROR, WAKE_REJECTED_ERROR);
+        this.event(EVENT.RUN_END);
+        this.status('idle');
     }
 
     /** Hand a recording that never became a request to {@link EsphomeSatellitesOptions.onDiscarded}. */
@@ -1738,6 +1939,14 @@ class EsphomeConnection {
         if (!capture || capture.closed) {
             return;
         }
+        if (capture.wakeCheck === 'pending' || capture.wakeCheck === 'running') {
+            // The wake word is not confirmed yet: the check decides, and ends the recording then.
+            capture.pendingEnd ??= end;
+            if (capture.wakeCheck === 'pending') {
+                void this.checkWakeWord(capture);
+            }
+            return;
+        }
         capture.closed = true;
         this.capture = null;
         clearTimeout(capture.timer);
@@ -1757,7 +1966,7 @@ class EsphomeConnection {
 
         const pcm = Buffer.concat(capture.chunks);
         const seconds = pcm.length / 2 / MIC_SAMPLE_RATE;
-        const vad: VadReport = { ...capture.detector.report(), end };
+        const vad: VadReport = { ...capture.detector.report(), end, wakeCheck: capture.wakeCheckReport };
         const startedAt =
             vad.speechStartMs !== undefined ? `, speech from ${(vad.speechStartMs / 1000).toFixed(2)} s` : '';
         const endedBy = vad.end === 'speech-end' ? `ended after ${vad.silenceMs} ms of silence` : `ended by ${vad.end}`;
@@ -1821,7 +2030,7 @@ class EsphomeConnection {
 
         this.status('processing');
         try {
-            const hints = this.opts.getHints ? await this.opts.getHints() : undefined;
+            const hints = this.opts.getHints ? await this.opts.getHints(this.speechLanguage()) : undefined;
             if (!current()) {
                 return;
             }
@@ -1832,11 +2041,18 @@ class EsphomeConnection {
                     `${(speech.toMs / 1000).toFixed(2)} s${speech.gain > 1 ? `, amplified ×${speech.gain}` : ''}`,
             );
             const sttStart = Date.now();
-            const text = (
+            const heard = (
                 await this.opts.stt.transcribe(speech.pcm, MIC_SAMPLE_RATE, this.speechLanguage(), hints)
             ).trim();
             const sttMs = Date.now() - sttStart;
             if (!current()) {
+                return;
+            }
+            // Said in one breath with a checked wake word: "Alisa, turn on the light" → "turn on the light"
+            const text = capture.stripWake ? (afterWakePhrase(heard, capture.wakeWord) ?? heard) : heard;
+            if (!text && heard) {
+                this.opts.log.info(`Voice Q (${this.deviceName}): (only the wake word) "${heard}"`);
+                this.endWithoutRequest();
                 return;
             }
             if (!text) {
@@ -1984,8 +2200,11 @@ class EsphomeConnection {
      *
      * The device persists the selection and echoes it back in a `VoiceAssistantConfigurationResponse`,
      * so we ask for one instead of assuming the write took.
+     *
+     * @param ids wake-word ids to listen for
+     * @param onAnswer gets that answer (null: the connection dropped before it came)
      */
-    setWakeWords(ids: string[]): void {
+    setWakeWords(ids: string[], onAnswer?: (config: WakeWordConfig | null) => void): void {
         // Our own offers count as known even before the device echoed its list with them: every offer went out
         // with the configuration request sent when it was added, and the device handles messages in order, so
         // it has the offer when this SetConfiguration arrives (an install selects a word right after uploading).
@@ -2017,7 +2236,7 @@ class EsphomeConnection {
         // Read back, so the reported state is the device's and not our guess. The device resolves a
         // custom wake word (and downloads it) while handling the SetConfiguration, so this answer
         // already tells whether that worked.
-        this.requestWakeWordConfig(valid);
+        this.requestWakeWordConfig(valid, onAnswer);
     }
 
     /**
@@ -2026,8 +2245,9 @@ class EsphomeConnection {
      * without them would make an uploaded wake word vanish from the device until the next offer.
      *
      * @param check ids a SetConfiguration just asked for — warned about if the answer lacks them
+     * @param done gets the answer (null: the connection dropped before it came)
      */
-    requestWakeWordConfig(check: string[] | null = null): void {
+    requestWakeWordConfig(check: string[] | null = null, done?: (config: WakeWordConfig | null) => void): void {
         const request = new pb.VoiceAssistantConfigurationRequest();
         const offers = this.opts.externalWakeWords?.() ?? [];
         request.setExternalWakeWordsList(
@@ -2045,7 +2265,9 @@ class EsphomeConnection {
         );
         // A device that never answers must not let this grow without bound.
         if (this.configChecks.length < 16) {
-            this.configChecks.push(check);
+            this.configChecks.push({ check, offered: offers.map(o => o.id), done });
+        } else {
+            done?.(null);
         }
         this.send(request);
     }

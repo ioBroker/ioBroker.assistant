@@ -34,6 +34,17 @@ interface WakeWord {
     custom?: boolean;
 }
 
+/** `satellites.<id>.availableWakeWords` as the adapter writes it. */
+interface WakeWordList {
+    max: number;
+    words: WakeWord[];
+    /**
+     * False: the device was offered wake words from ioBroker and listed none of them — its firmware takes only its
+     * own (like the Android app). Missing: not known yet, or the device takes them.
+     */
+    ownWords?: boolean;
+}
+
 /** Files picked for an upload, read and waiting for the user to confirm the phrase. */
 interface PendingUpload {
     fileName: string;
@@ -185,10 +196,10 @@ export default function SatelliteSettingsDialog(props: SatelliteSettingsProps): 
     const { values, objects, loading, onWrite } = props;
 
     // ── wake words ──────────────────────────────────────────────────────────
-    const available: { max: number; words: WakeWord[] } | null = React.useMemo(() => {
+    const available: WakeWordList | null = React.useMemo(() => {
         try {
             const raw = values.availableWakeWords;
-            return raw ? (JSON.parse(String(raw)) as { max: number; words: WakeWord[] }) : null;
+            return raw ? (JSON.parse(String(raw)) as WakeWordList) : null;
         } catch {
             return null;
         }
@@ -211,7 +222,7 @@ export default function SatelliteSettingsDialog(props: SatelliteSettingsProps): 
     const fileInput = React.useRef<HTMLInputElement>(null);
     const [upload, setUpload] = React.useState<PendingUpload | null>(null);
     const [busy, setBusy] = React.useState(false);
-    const [notice, setNotice] = React.useState<{ severity: 'success' | 'error'; text: string } | null>(null);
+    const [notice, setNotice] = React.useState<{ severity: 'success' | 'error' | 'info'; text: string } | null>(null);
     const [confirmDelete, setConfirmDelete] = React.useState<WakeWord | null>(null);
     const [bundled, setBundled] = React.useState<BundledWakeWord[]>([]);
 
@@ -229,9 +240,12 @@ export default function SatelliteSettingsDialog(props: SatelliteSettingsProps): 
         void loadBundled();
     }, []);
 
-    /** One click: the adapter stores the shipped wake word, offers it and switches it on at this satellite. */
+    /**
+     * One click: the adapter stores the shipped wake word, offers it and switches it on at this satellite. It answers
+     * once the device has answered (it downloads the model meanwhile), so a success here is the device's word.
+     */
     const installBundled = async (word: BundledWakeWord): Promise<void> => {
-        setNotice(null);
+        setNotice({ severity: 'info', text: I18n.t('custom_assistant_wake_word_waiting', word.phrase) });
         setBusy(true);
         try {
             const res = (await sendTo('installWakeWord', { id: word.id, satellite: props.satId })) as {
@@ -240,6 +254,8 @@ export default function SatelliteSettingsDialog(props: SatelliteSettingsProps): 
                 activated?: boolean;
                 replaced?: string[];
                 full?: boolean;
+                pending?: boolean;
+                ownWords?: boolean;
             };
             const phrase = res?.phrase || word.phrase;
             if (res?.error) {
@@ -248,6 +264,16 @@ export default function SatelliteSettingsDialog(props: SatelliteSettingsProps): 
                 setNotice({
                     severity: 'error',
                     text: I18n.t('custom_assistant_wake_word_installed_full', phrase, phrase),
+                });
+            } else if (res?.pending) {
+                setNotice({ severity: 'info', text: I18n.t('custom_assistant_wake_word_pending', phrase) });
+            } else if (!res?.activated) {
+                setNotice({
+                    severity: 'error',
+                    text:
+                        res?.ownWords === false
+                            ? I18n.t('custom_assistant_no_own_wake_words')
+                            : I18n.t('custom_assistant_wake_word_not_taken', phrase),
                 });
             } else if (res?.replaced?.length) {
                 setNotice({
@@ -265,8 +291,10 @@ export default function SatelliteSettingsDialog(props: SatelliteSettingsProps): 
         }
     };
 
+    /** False when the device ignores wake words from ioBroker: then neither shipped nor uploaded ones can work there. */
+    const takesOwn = available?.ownWords !== false;
     /** Shipped wake words not yet in the device's list — once installed they are ordinary chips above. */
-    const shipped = bundled.filter(b => !b.installed && !available?.words?.some(w => w.id === b.id));
+    const shipped = takesOwn ? bundled.filter(b => !b.installed && !available?.words?.some(w => w.id === b.id)) : [];
 
     /** Read the picked files: one `.tflite`, optionally its `.json` (whose phrase pre-fills the form). */
     const onFilesPicked = async (files: FileList | null): Promise<void> => {
@@ -810,7 +838,7 @@ export default function SatelliteSettingsDialog(props: SatelliteSettingsProps): 
                                             </Button>
                                         </Box>
                                     </Box>
-                                ) : (
+                                ) : takesOwn ? (
                                     <Tooltip title={I18n.t('custom_assistant_wake_word_upload_hint')}>
                                         <Button
                                             size="small"
@@ -823,6 +851,14 @@ export default function SatelliteSettingsDialog(props: SatelliteSettingsProps): 
                                             {I18n.t('custom_assistant_Upload own wake word')}
                                         </Button>
                                     </Tooltip>
+                                ) : (
+                                    // An upload would be offered to this device too, and silently ignored.
+                                    <Alert
+                                        severity="info"
+                                        sx={{ mt: 1 }}
+                                    >
+                                        {I18n.t('custom_assistant_no_own_wake_words')}
+                                    </Alert>
                                 )}
                                 {notice ? (
                                     <Alert

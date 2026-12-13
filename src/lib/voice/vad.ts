@@ -126,6 +126,11 @@ export interface VadReport {
     speechStartMs?: number;
     /** Why the recording ended. */
     end?: CaptureEnd;
+    /**
+     * Second check of the wake word the device detected (it asked for one): what the speech recognition heard at the
+     * start of the recording, how long that took, and whether the phrase was in it. Absent when nobody asked.
+     */
+    wakeCheck?: { heard: string; ms: number; confirmed: boolean; error?: string };
     /** Sound above the silence threshold since speech started, in ms. */
     voicedMs?: number;
     /** Silence that was needed to end it at that point (longer once the speaker talked for a while). */
