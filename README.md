@@ -237,12 +237,13 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 1.20.0 (2026-12-14)
 * (@GermanBluefox) Device names in several languages: a device named "Stehlampe" in German and "Торшер" in Russian is understood by both names, and the answer uses the language of the request (the language of the wake word, or the language a chat question is written in). "Translate all names" on the tab Devices proposes translations, which are checked and saved in a table
 * (@GermanBluefox) ESPHome satellite apps that detect the wake word themselves (e.g. Android Voice Assistant) get a second check of the wake word by the speech recognition: a false trigger (TV) ends silently
 * (@GermanBluefox) Satellite dialog: a wake word shows as active only after the device confirmed it; a device that takes no wake words from ioBroker gets a hint instead
 * (@GermanBluefox) ESPHome satellites: a request said right after the wake word lost its first syllable under the device's wake sound ("выключи свет" became "включи свет"); the speech recognition now gets the recording from its start in that case
 * (@GermanBluefox) With smart-text2command, device commands go to it at once: before, each command first waited for the device list of the assistant (about 9 s on a Raspberry Pi). The device list is also no longer rebuilt before an answer, only after it
+
 ### 1.19.2 (2026-12-12)
 * (GermanBluefox) Fixed: Azure speech credentials from the central credential store were not used (field subscriptionKey) (#64)
 
@@ -255,11 +256,6 @@ train it twice.
 
 ### 1.18.0 (2026-12-05)
 * (@GermanBluefox) ESPHome satellites: lights (LED ring, screen backlight, e.g. TECHO5) and buttons of a device appear under `satellites.<id>.controls` and in its settings dialog: on/off, brightness, colour, effect; a button is pressed by writing `true`. The colour modes of a light could not be read before (google-protobuf 4 lacks `readPackedEnum`, which the generated ESPHome code calls)
-
-### 1.17.0 (2026-12-04)
-* (@GermanBluefox) ESPHome satellites with an encrypted API (Noise, `api: encryption: key:`, e.g. TECHO5 on an Echo Dot 2) can connect: new column "Encryption key" in the ESPHome device table (#54)
-* (@GermanBluefox) Piper: the voices come from the tag `v1.0.0` of rhasspy/piper-voices. On `main` German `thorsten` and four other default voices are now in the format of Piper 1.5, and the bundled Piper crashed on them ("Phonemes must be one codepoint"); such a stored voice is replaced at the next start (#55)
-* (@GermanBluefox) ESPHome satellites can be found in the network: a search button below the ESPHome device table lists the devices (mDNS), says which ones are voice satellites and adds them to the table. A satellite that stays offline is looked for by its MAC, and its row follows it to a new address ("Follow address changes", on by default)
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
