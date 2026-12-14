@@ -298,7 +298,12 @@ Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`
   language“ → Sprache bis Neustart nicht mehr gefragt (er kann nur de/en; Russisch im Fork `GermanBluefox/ioBroker.smart-text2command`, Branch `feat/russian`, PR oweitman/ioBroker.smart-text2command#28 (2026-12-13, offen)). `main.ts`: Rückfrage-Antwort in
   `produceAnswer` **vor** Routinen/Regeln (`hasQuestion` → `reply` ohne `language`); in `answerLocally` **nach** den
   Regeln (`ask`), die im t2c-Modus nur `ASSISTANT_ACTIONS` behalten (Timer/Wecker/Zeit/Wetter/Lautstärke) — enthält
-  ein Satz einen Geräte-Intent, gehen die Regeln ganz raus. Frage → Antwort + `[[LISTEN]]` (Mikro auf). Eigene
+  ein Satz einen Geräte-Intent, gehen die Regeln ganz raus. Seit 2026-12-14 laufen die Regeln dort **ohne Geräte**
+  (`roomsOnlyModel`: nur die Räume des letzten Modells, ohne zu warten) — vorher wartete jeder Befehl auf
+  `list_devices` (8,7 s auf vitanova). smart-t2c zuerst fragen geht nicht (auf vitanova analysiert: „wie spät ist es“
+  und „Lautstärke auf 5“ → Rückfrage nach Geräten). Preis: ein Gerät mit einem dieser Wörter im Namen („таймер
+  полива“) nehmen die Regeln für sich. Test `nlu.test.js`; gemessen „горит ли свет в салоне?“ 0,98 s, „который час“
+  0,34 s. Frage → Antwort + `[[LISTEN]]` (Mikro auf). Eigene
   Freigaben dort; `allowWriteStates`/`deviceAcl` gelten nicht für ihn. Journal-Tier `smartT2c` (Backend + GUI
   `journal.ts`), Stufe `smartT2c` im Trace. Test: `smartT2c.test.js` (Fake prüft Validator-Regeln). **Reiter `_flow`**
   (erster Reiter, `FlowComponent.tsx`): Diagramm Quellen → Spracherkennung → Lokale Entscheidung (aus/Regeln/smart-t2c) →
@@ -769,7 +774,7 @@ Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`
   Rückfrage ist die Bestätigung `unavailable` (der wartende Aufrufer ist weg) — so gewollt.
 - **Sprachpfad schneller (Issue #3, znyde87)** — sechs Teile, Assistant + Satelliten-Lib + Wrapper:
   (1) **NLU-Gerätemodell gecacht** (`main.ts.getNluDevices` → `nluDevices`, TTL `NLU_DEVICES_TTL_MS`=60 s,
-  gleichzeitige Anfragen teilen sich den Build, leeres Ergebnis wird nicht gehalten). **STT-Hints** (`buildSttHints` → `getNluDevices(true)`) nehmen seit 2026-11-19 das letzte Modell (`lastNluDevices`), solange ein neues gebaut wird — auf vitanova kostete der Neubau ~2,9 s vor jeder Erkennung, weil Sprachbefehle seltener als 1/min kommen; Vorwärmen in `onReady` bei `voiceEnabled`. Trace-STT-Schritt: `language` = `origin.language` (Wake-Word-Sprache), Modell je Anbieter, bei voice `instance`. TTS-Schritt: `TtsResult.spokenBy` (`TtsVoice` provider/voice/model/language) setzt `CachedTts` (Option `by` aus `engines.cachedTts`, auch bei Cache-Treffern; OpenRouter meldet die selbst gewählte Stimme), die Transporte reichen es als `SpokenInfo.by` an `main.reportSpoken` — vorher stand dort immer die Hauptstimme. Vorher pro Sprachbefehl
+  gleichzeitige Anfragen teilen sich den Build, leeres Ergebnis wird nicht gehalten). **STT-Hints** (`buildSttHints` → `getNluDevices(lang, true)`) nehmen seit 2026-11-19 das letzte Modell (`lastNluDevices`), solange ein neues gebaut wird; seit 2026-12-14 auch die Antwort (NLU, smart-t2c-Vorstufe, Cloud-Geräteliste), außer nach einer Enum-/Namensänderung (`nluChangedAt` aus `ListCache.onClear`) — auf vitanova wartete „Licht aus“ sonst 8,7 s auf `list_devices` (smart-t2c selbst 1,5 s), danach 0,24 s — auf vitanova kostete der Neubau ~2,9 s vor jeder Erkennung, weil Sprachbefehle seltener als 1/min kommen; Vorwärmen in `onReady` bei `voiceEnabled`. Trace-STT-Schritt: `language` = `origin.language` (Wake-Word-Sprache), Modell je Anbieter, bei voice `instance`. TTS-Schritt: `TtsResult.spokenBy` (`TtsVoice` provider/voice/model/language) setzt `CachedTts` (Option `by` aus `engines.cachedTts`, auch bei Cache-Treffern; OpenRouter meldet die selbst gewählte Stimme), die Transporte reichen es als `SpokenInfo.by` an `main.reportSpoken` — vorher stand dort immer die Hauptstimme. Vorher pro Sprachbefehl
   bis zu 3× `list_devices` + Namensauflösung je Gerät (STT-Hints, NLU, Cloud-Geräteliste) — der `ListCache`
   galt nur für die LLM-Tools. Invalidiert über `ListCache.onClear` (alle bisherigen `clear()`-Stellen).
   (2) **Rückfrage-Flag pro Quelle** (`followUps`-Map + `wantsFollowUp`/`followUpFor`) statt des geteilten
@@ -1106,6 +1111,15 @@ Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`
   **Wahrscheinlichkeits-Cutoff** (höher = strenger), Slot = Reihenfolge der aktiven Modelle; ein per
   `SetConfiguration` aktiviertes Modell läuft mit dem `probability_cutoff` seiner JSON, bis das Gerät neu
   startet oder die Entity geschrieben wird — danach gilt der gespeicherte Slot-Wert.
+  **Dritte Auswertung (2026-12-14, „Licht ging nicht aus“):** „Алиса, выключи свет в салоне“ in einem Atemzug → STT
+  „Включи свет в салоне.“ → smart-t2c schaltete das Hauptlicht **ein**; ein zweiter Versuch kam als „в салоне …“ an.
+  Beide Male „speech from 0.72 s“ = erster Frame, den der Detektor überhaupt beurteilt (600 ms Chirp-Skip + 150 ms
+  Warm-up) → der Anfang lag im Chirp, `prepareForStt` schnitt bei Start − 400 ms ab. Jetzt: `SpeechDetector.speechAtOnce`
+  (Sprache schon im ersten beurteilten Frame, nur mit `skipMs`) → `prepareForStt` `leadInMs` = ab 0 inkl. Chirp,
+  Verstärkung ohne den Chirp gemessen, Chirp nur bis Peak 30000 angehoben; `VadReport.speechAtOnce` im Trace.
+  `analysedPeak` zählt den Warm-up nicht mehr (dort klingt der Chirp aus → falsche Meldung „RMS 232 unter der Schwelle
+  150“). Live auf vitanova (nicht committet), nicht mit echter Sprache nachgeprüft. Dazu am Salon-Satelliten
+  `mic_gain` 10 → 16 (zwei Versuche mit Pegel 40–100 lagen unter der Schwelle 150).
   **Wake-Words aus ioBroker setzbar** (gegen echte Hardware getestet, Originalzustand wiederhergestellt):
   `esphome.ts` merkt sich die `VoiceAssistantConfigurationResponse` als `WakeWordConfig`
   (active/available[{id,phrase,languages}]/max), meldet sie per `onWakeWords` und sendet auf

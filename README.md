@@ -237,6 +237,12 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (@GermanBluefox) Device names in several languages: a device named "Stehlampe" in German and "Торшер" in Russian is understood by both names, and the answer uses the language of the request (the language of the wake word, or the language a chat question is written in). "Translate all names" on the tab Devices proposes translations, which are checked and saved in a table
+* (@GermanBluefox) ESPHome satellite apps that detect the wake word themselves (e.g. Android Voice Assistant) get a second check of the wake word by the speech recognition: a false trigger (TV) ends silently
+* (@GermanBluefox) Satellite dialog: a wake word shows as active only after the device confirmed it; a device that takes no wake words from ioBroker gets a hint instead
+* (@GermanBluefox) ESPHome satellites: a request said right after the wake word lost its first syllable under the device's wake sound ("выключи свет" became "включи свет"); the speech recognition now gets the recording from its start in that case
+* (@GermanBluefox) With smart-text2command, device commands go to it at once: before, each command first waited for the device list of the assistant (about 9 s on a Raspberry Pi). The device list is also no longer rebuilt before an answer, only after it
 ### 1.19.2 (2026-12-12)
 * (GermanBluefox) Fixed: Azure speech credentials from the central credential store were not used (field subscriptionKey) (#64)
 

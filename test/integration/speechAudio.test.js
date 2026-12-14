@@ -83,3 +83,23 @@ test('without a detected start the recording keeps its beginning, and a cut neve
     const late = prepareForStt(recording, RATE, { startMs: 1250, endLevel: 150 });
     assert.ok(late.toMs - late.fromMs >= 600, `at least 600 ms (${late.fromMs}–${late.toMs})`);
 });
+
+test('speech that started during the chirp is kept from the start, and the chirp neither sets the gain nor clips', () => {
+    // vitanova 2026-12-14: "Алиса, выключи свет" in one breath — the "вы" lay under the 600 ms chirp, the detector found
+    // speech at its first judged frame (0.72 s), and the cut at 0.32 s made "Включи свет" of it.
+    const chirp = tone(600, 12000, 1200);
+    const recording = Buffer.concat([chirp, tone(1500, 4000), noise(1500, 8)]);
+
+    const cut = prepareForStt(recording, RATE, { startMs: 720, endLevel: 90 });
+    assert.equal(cut.fromMs, 720 - PRE_ROLL_MS, 'without the hint the start of the request is cut away');
+
+    const kept = prepareForStt(recording, RATE, { startMs: 720, endLevel: 90, leadInMs: 600 });
+    assert.equal(kept.fromMs, 0, 'kept from the start of the recording');
+    assert.ok(Math.abs(kept.gain - TARGET_PEAK / 4000) < 0.01, `gain from the speech, not the chirp (${kept.gain})`);
+    let chirpPeak = 0;
+    for (let i = 0; i < 600 * 16; i++) {
+        chirpPeak = Math.max(chirpPeak, Math.abs(kept.pcm.readInt16LE(i * 2)));
+    }
+    assert.ok(chirpPeak <= 30000, `the chirp is raised only as far as it fits (${chirpPeak})`);
+    assert.ok(chirpPeak >= 12000, `and not made quieter (${chirpPeak})`);
+});

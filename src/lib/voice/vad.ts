@@ -124,6 +124,11 @@ export interface VadReport {
     endLevel: number;
     /** Where speech began, in ms from the start of the recording; absent when it never did. */
     speechStartMs?: number;
+    /**
+     * Speech was already there when the detector began to judge, after the skipped chirp: its true start lies in the
+     * chirp, and the recognition gets the recording from its beginning.
+     */
+    speechAtOnce?: boolean;
     /** Why the recording ended. */
     end?: CaptureEnd;
     /**
@@ -160,7 +165,8 @@ export class SpeechDetector {
     private readonly speechGapMs: number;
     private readonly maxMs: number;
     private readonly startTimeoutMs: number;
-    private readonly skipMs: number;
+    /** The device's wake chirp at the start of the recording, left out of the analysis. */
+    readonly skipMs: number;
     private readonly adaptive: boolean;
     private readonly minStartLevel: number;
     private readonly minEndLevel: number;
@@ -177,6 +183,8 @@ export class SpeechDetector {
     private elapsedMs = 0;
     /** Start of the frame that crossed {@link startLevel}, in ms from the start of the recording; -1 = not yet. */
     speechStartMs = -1;
+    /** Start of the first frame that could count as speech (after the chirp and the warm-up); -1 = not yet. */
+    private judgedFromMs = -1;
     /** A crossing of {@link startLevel} that has not yet lasted {@link minSpeechMs}: its start, -1 = none. */
     private candidateMs = -1;
     /** Quiet since the last loud frame of the candidate. */
@@ -190,8 +198,9 @@ export class SpeechDetector {
     /** Loudest frame seen so far (exposed for logging — the usual clue when a mic is mis-configured). */
     peak = 0;
     /**
-     * Loudest frame after the skipped lead-in, i.e. without the wake chirp. Compared with {@link startLevel}
-     * it tells whether a dropped utterance was silence or a voice that was simply too quiet for the gate.
+     * Loudest frame that could count as speech, i.e. without the wake chirp and the warm-up after it (where the end
+     * of the chirp still rings). Compared with {@link startLevel} it tells whether a dropped utterance was silence
+     * or a voice that was simply too quiet for the gate.
      */
     analysedPeak = 0;
 
@@ -238,6 +247,16 @@ export class SpeechDetector {
     /** True once any frame crossed {@link startLevel} — an utterance that never did is room noise. */
     get sawSpeech(): boolean {
         return this.speechSeen;
+    }
+
+    /**
+     * Speech was already there in the first frame the detector judged. With a skipped chirp before it, the speaker
+     * started talking during the chirp: where the speech really began is unknown, and the margin before the detected
+     * start may not reach back far enough. On a ThirdReality speaker (2026-12-14) "Алиса, выключи свет" said in one
+     * breath became "Включи свет" — the "вы" lay in the chirp — and the light went on instead of off.
+     */
+    get speechAtOnce(): boolean {
+        return this.speechSeen && this.skipMs > 0 && this.speechStartMs <= this.judgedFromMs;
     }
 
     /** Something is being heard right now: speech, or a sound that may become speech. */
@@ -289,6 +308,7 @@ export class SpeechDetector {
             startLevel: Math.round(this.startLevel),
             endLevel: Math.round(this.endLevel),
             speechStartMs: this.speechSeen ? this.speechStartMs : undefined,
+            ...(this.speechAtOnce ? { speechAtOnce: true } : {}),
             voicedMs: this.speechSeen ? this.voicedMs : undefined,
             silenceMs: this.requiredSilenceMs,
         };
@@ -315,9 +335,6 @@ export class SpeechDetector {
                 continue;
             }
             this.totalMs += this.frameMs;
-            if (level > this.analysedPeak) {
-                this.analysedPeak = level;
-            }
 
             if (this.adaptive) {
                 // Three rules, each there to defeat a specific way of getting this wrong:
@@ -340,6 +357,12 @@ export class SpeechDetector {
                 if (this.totalMs < this.warmupMs) {
                     continue; // let the floor settle before anything may count as speech
                 }
+            }
+            if (this.judgedFromMs < 0) {
+                this.judgedFromMs = this.elapsedMs - this.frameMs;
+            }
+            if (level > this.analysedPeak) {
+                this.analysedPeak = level;
             }
 
             if (!this.speechSeen) {

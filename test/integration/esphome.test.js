@@ -411,6 +411,52 @@ test('analysedPeak leaves out the skipped wake chirp', () => {
     assert.ok(detector.analysedPeak < 100, `analysedPeak must not, was ${detector.analysedPeak}`);
 });
 
+test('speech already there after the chirp is reported as started during it', () => {
+    // vitanova 2026-12-14: talking straight after the wake word, the first judged frame (after the 600 ms chirp and the
+    // 150 ms warm-up) already carried speech: "speech from 0.72 s" both times the start of the request was lost.
+    const run = (roomFrames, skipMs = 600) => {
+        const detector = new SpeechDetector({ skipMs, adaptive: true, silenceMs: 100000 });
+        for (let i = 0; i < skipMs / 30; i++) {
+            detector.push(frameAt(CHIRP_RMS));
+        }
+        for (let i = 0; i < roomFrames; i++) {
+            detector.push(frameAt(ROOM_RMS));
+        }
+        for (let i = 0; i < 20; i++) {
+            detector.push(frameAt(SPEECH_RMS));
+        }
+        return detector;
+    };
+    const atOnce = run(0);
+    assert.equal(atOnce.speechStartMs, 720);
+    assert.equal(atOnce.speechAtOnce, true);
+    assert.equal(atOnce.report().speechAtOnce, true);
+
+    const later = run(15);
+    assert.ok(later.speechStartMs > 720, `waited for the chirp (${later.speechStartMs})`);
+    assert.equal(later.speechAtOnce, false);
+    assert.equal(later.report().speechAtOnce, undefined);
+
+    assert.equal(run(0, 0).speechAtOnce, false, 'no chirp skipped: the margin before the start is enough');
+});
+
+test('the ringing end of the chirp in the warm-up is not taken for a quiet voice', () => {
+    // vitanova 2026-12-14: "the loudest sound (RMS 232) stayed below the speech threshold 150" — the 232 was the end of
+    // the chirp right after the skipped part, in frames that cannot count as speech.
+    const detector = new SpeechDetector({ skipMs: 600, adaptive: true, silenceMs: 100000, minStartLevel: 150 });
+    for (let i = 0; i < 20; i++) {
+        detector.push(frameAt(CHIRP_RMS));
+    }
+    for (let i = 0; i < 3; i++) {
+        detector.push(frameAt(230));
+    }
+    for (let i = 0; i < 40; i++) {
+        detector.push(frameAt(ROOM_RMS));
+    }
+    assert.equal(detector.sawSpeech, false);
+    assert.ok(detector.analysedPeak < 60, `analysedPeak without the warm-up (${detector.analysedPeak})`);
+});
+
 test('speechLevelOf reads the table cell, whatever form it arrives in', () => {
     assert.equal(DEFAULT_SPEECH_LEVEL, 250);
     assert.equal(speechLevelOf({ ip: 'x' }), 0);
@@ -493,6 +539,8 @@ test('media server serves registered files until they are removed, and nothing e
 function fakeDevice({
     speechMs = 600,
     chirpMs = 600,
+    // silence between the chirp and the speech: 0 = talking straight on after the wake word
+    pauseMs = 0,
     speechRms = 0,
     stallAfterMs = 0,
     wakeWords = ['okay_nabu'],
@@ -562,7 +610,7 @@ function fakeDevice({
          * `speech` the chirp and speech like after a wake word.
          */
         state.startPipeline = (phrase = '', speech = false, flags = 0) => {
-            elapsed = speech ? 0 : chirpMs + speechMs;
+            elapsed = speech ? 0 : chirpMs + pauseMs + speechMs;
             speakFrom = -1;
             const m = new pb.VoiceAssistantRequest();
             m.setStart(true);
@@ -1011,11 +1059,13 @@ function fakeDevice({
                             ? micFrame(true)
                             : elapsed < chirpMs
                               ? micFrame(true)
-                              : elapsed < chirpMs + speechMs
-                                ? speechRms
-                                    ? frameAt(speechRms)
-                                    : micFrame(true)
-                                : micFrame(false),
+                              : elapsed < chirpMs + pauseMs
+                                ? micFrame(false)
+                                : elapsed < chirpMs + pauseMs + speechMs
+                                  ? speechRms
+                                      ? frameAt(speechRms)
+                                      : micFrame(true)
+                                  : micFrame(false),
                     );
                     send(audio);
                     elapsed += 30;
@@ -1089,7 +1139,8 @@ function fakeDevice({
 }
 
 test('wake word → captured audio → STT → answer → TTS url the device fetches', async t => {
-    const device = fakeDevice({ speechMs: 600 });
+    // The speaker waits for the chirp; talking straight on is the next test.
+    const device = fakeDevice({ speechMs: 600, pauseMs: 300 });
     const port = await device.listen();
     const media = new MediaServer({ port: 0, log: silentLog });
     await media.start();
@@ -1138,9 +1189,10 @@ test('wake word → captured audio → STT → answer → TTS url the device fet
     assert.ok(seen.vad.peak > seen.vad.noiseFloor, 'the journal gets the VAD levels');
     assert.equal(seen.vad.end, 'speech-end');
     assert.equal(seen.vad.silenceMs, 300, 'a short request ends after the configured silence');
-    assert.ok(seen.vad.speechStartMs >= 600, `speech is found after the chirp (${seen.vad.speechStartMs})`);
+    assert.ok(seen.vad.speechStartMs >= 900, `speech is found after the chirp (${seen.vad.speechStartMs})`);
+    assert.equal(seen.vad.speechAtOnce, undefined);
     // STT gets the speech without the chirp in front and the silence behind; the journal the whole recording.
-    assert.ok(seen.vad.stt.fromMs > 0, 'the chirp is cut off');
+    assert.ok(seen.vad.stt.fromMs > 0, `the chirp is cut off (${seen.vad.stt.fromMs})`);
     // 300 ms of closing silence is less than the margin kept after the last sound (speechAudio.test.js cuts longer ones).
     assert.ok(seen.vad.stt.toMs <= seen.audioMs, 'the cut ends inside the recording');
     assert.equal(seen.pcmBytes, (seen.vad.stt.toMs - seen.vad.stt.fromMs) * 32, 'STT gets exactly the cut');
@@ -1172,6 +1224,50 @@ test('wake word → captured audio → STT → answer → TTS url the device fet
     for (const status of ['idle', 'listening', 'processing', 'speaking']) {
         assert.ok(seen.statuses.includes(status), `missing status ${status}`);
     }
+});
+
+test('talking straight on after the wake word: the recognition gets the recording from its start', async t => {
+    // vitanova 2026-12-14: "Алиса, выключи свет" in one breath — the cut at the detected start lost the "вы", and the
+    // light went on instead of off.
+    const device = fakeDevice({ speechMs: 900 });
+    const port = await device.listen();
+    const media = new MediaServer({ port: 0, log: silentLog });
+    await media.start();
+
+    const seen = {};
+    const satellites = new EsphomeSatellites({
+        devices: [{ ip: '127.0.0.1', port, room: 'Salon' }],
+        language: 'ru',
+        stt: {
+            transcribe: async pcm => {
+                seen.pcmBytes = pcm.length;
+                return 'выключи свет';
+            },
+        },
+        tts: { synthesize: async () => ({ pcm: Buffer.alloc(3200), sampleRate: 16000 }) },
+        answer: async (question, ctx) => {
+            seen.vad = ctx.vad;
+            return '';
+        },
+        media,
+        silenceMs: 300,
+        log: silentLog,
+        expectsFollowUp: () => false,
+    });
+
+    t.after(async () => {
+        await satellites.stop();
+        await media.stop();
+        await device.close();
+    });
+
+    await satellites.start();
+    await new Promise(resolve => setTimeout(resolve, 3000));
+
+    assert.ok(seen.vad, 'the request was answered');
+    assert.equal(seen.vad.speechAtOnce, true, `speech found at the first judged frame (${seen.vad.speechStartMs})`);
+    assert.equal(seen.vad.stt.fromMs, 0, 'kept from the start, chirp and all');
+    assert.equal(seen.pcmBytes, seen.vad.stt.toMs * 32, 'STT gets exactly that');
 });
 
 test('a quiet satellite is heard once its speech threshold is lowered', async t => {
@@ -2203,6 +2299,9 @@ test('a checked wake word said in one breath with the request: confirmed, then c
     const { device, asked, sttAudioMs } = await checkedSatellite(t, ['Алиса, включи', 'Алиса, включи свет']);
     device.startPipeline('Alisa', true, USE_WAKE_WORD);
     await waitFor(() => asked.length === 1, 'the request');
+    // The request ended before the check had its 2 s, so the events after the check and the answer leave at once: the
+    // device may not have read them yet (it did not on a slower CI machine).
+    await waitFor(() => eventTypes(device).includes(3), 'STT_START at the device');
 
     assert.equal(asked[0].question, 'включи свет', 'the wake word is not part of the request');
     assert.equal(asked[0].ctx.wakeWord, 'Alisa');

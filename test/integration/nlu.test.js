@@ -989,3 +989,30 @@ test('dialogCommand: switching the dialog mode of a satellite, but not a questio
         assert.equal(dialogCommand(text), null, text);
     }
 });
+
+test('without devices (in front of smart-text2command) the rules find their own requests and leave the rest', () => {
+    // vitanova 2026-12-14: the device model took 8.7 s to build before smart-text2command was asked. The rules there only
+    // keep timers, alarms, time, weather and volume, and those they find by their words.
+    const nlu = new Nlu(['Салон', 'Küche'], [], [], { weather: true });
+    const actions = text => nlu.parseAll(text).map(i => i.action);
+    assert.deepEqual(actions('поставь таймер на 5 минут'), ['timerSet']);
+    assert.deepEqual(actions('разбуди меня в 7 утра'), ['alarmSet']);
+    assert.deepEqual(actions('который час'), ['timeQuery']);
+    assert.deepEqual(actions('wie spät ist es'), ['timeQuery']);
+    assert.deepEqual(actions('wie wird das Wetter morgen'), ['weatherQuery']);
+    assert.deepEqual(actions('Lautstärke auf 5'), ['volumeSet']);
+    const louder = nlu.parseAll('сделай громче в салоне');
+    assert.deepEqual(
+        louder.map(i => [i.action, i.room]),
+        [['volumeSet', 'Салон']],
+    );
+    // a device command: nothing of the rules, it goes on to smart-text2command
+    for (const text of ['выключи свет в салоне', 'включи свет', 'Rollo in der Küche auf 30 Prozent']) {
+        assert.ok(
+            nlu
+                .parseAll(text)
+                .every(i => !['timerSet', 'alarmSet', 'timeQuery', 'weatherQuery', 'volumeSet'].includes(i.action)),
+            `${text}: ${JSON.stringify(actions(text))}`,
+        );
+    }
+});

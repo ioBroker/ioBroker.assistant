@@ -2034,11 +2034,18 @@ class EsphomeConnection {
             if (!current()) {
                 return;
             }
-            const speech = prepareForStt(pcm, MIC_SAMPLE_RATE, { startMs: vad.speechStartMs, endLevel: vad.endLevel });
+            // Talking already during the chirp: the start of the request is in it ("вы" of "выключи").
+            const atOnce = capture.detector.speechAtOnce;
+            const speech = prepareForStt(pcm, MIC_SAMPLE_RATE, {
+                startMs: vad.speechStartMs,
+                endLevel: vad.endLevel,
+                leadInMs: atOnce ? capture.detector.skipMs : undefined,
+            });
             vad.stt = { fromMs: speech.fromMs, toMs: speech.toMs, gain: speech.gain };
             this.opts.log.debug(
                 `ESPHome ${this.deviceName}: speech recognition gets ${(speech.fromMs / 1000).toFixed(2)}–` +
-                    `${(speech.toMs / 1000).toFixed(2)} s${speech.gain > 1 ? `, amplified ×${speech.gain}` : ''}`,
+                    `${(speech.toMs / 1000).toFixed(2)} s${speech.gain > 1 ? `, amplified ×${speech.gain}` : ''}` +
+                    `${atOnce ? ' (speech started during the wake chirp, kept from the start)' : ''}`,
             );
             const sttStart = Date.now();
             const heard = (

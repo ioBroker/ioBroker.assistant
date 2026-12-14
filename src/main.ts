@@ -283,7 +283,9 @@ const WEATHER_CTX_TTL = 5 * 60 * 1000;
  * How long the NLU device model stays valid. Building it costs a `list_devices` plus a name lookup per
  * device, and one spoken command needs it up to three times (STT hints, NLU, the cloud device list).
  * Enum and name changes drop it at once (see {@link ListCache.onClear}); the TTL only catches devices
- * that were added or renamed elsewhere.
+ * that were added or renamed elsewhere. After it, a request still gets the last model and a new one is built
+ * in the background: on vitanova (2026-12-14) the build took 8.7 s, and as a spoken command comes more seldom than
+ * once a minute, nearly every one waited for it ("light off" answered after 10.5 s, 1.5 s of it smart-text2command).
  */
 const NLU_DEVICES_TTL_MS = 60_000;
 
@@ -678,8 +680,10 @@ class Assistant extends Adapter {
      * requests).
      */
     private readonly nluDevices = new Map<string, { at: number; result: Promise<NamedModel>; done?: boolean }>();
-    /** The last device model built per language, also after its time ran out: the speech recognition hints use it. */
-    private readonly lastNluDevices = new Map<string, NamedModel>();
+    /** The last device model built per language, also after its time ran out, and when its build started. */
+    private readonly lastNluDevices = new Map<string, { at: number; model: NamedModel }>();
+    /** When an enum or name change dropped the device models: one built before it does not answer a request. */
+    private nluChangedAt = 0;
     /** Cache of a `<base>.SET` level state id → its writable boolean sibling switch (`<base>.ON_SET`/`.ON`), or ''. */
     private readonly siblingSwitch = new Map<string, string>();
     /** Tier-1a local LLM (node-llama-cpp), lazily loaded when enabled + installed; null otherwise. */
@@ -949,6 +953,7 @@ class Assistant extends Adapter {
             this.listCache = new ListCache();
             this.listCache.onClear = () => {
                 this.nluDevices.clear();
+                this.nluChangedAt = Date.now();
             };
             const { tools, denied } = await buildMcpTools(this.mcp, cfg, this.listCache, (id, fb) =>
                 this.resolveDeviceName(id, fb),
@@ -1099,7 +1104,7 @@ class Assistant extends Adapter {
         if (cfg.voiceEnabled) {
             // The first spoken request then has its speech recognition hints at hand instead of building them
             for (const language of this.nameLanguages()) {
-                void this.getNluDevices(false, language);
+                void this.getNluDevices(language);
             }
             // how the assistant speaks of itself («я сделала»): asks Azure/Polly for their voice list
             void this.detectVoiceGenders();
@@ -6624,8 +6629,9 @@ class Assistant extends Adapter {
         // Timer intents match device-independently (parse() checks them first), so build the NLU even
         // when no devices are known and always try timers before bailing out.
         const start = Date.now();
-        // Names in the language of the request; those of the other languages ("Stehlampe" for «Торшер») are synonyms
-        const { language: names, model, others } = await this.namedModels();
+        // Names in the language of the request; those of the other languages ("Stehlampe" for «Торшер») are synonyms.
+        // With smart-text2command no devices: see roomsOnlyModel.
+        const { language: names, model, others } = this.smartT2c ? this.roomsOnlyModel() : await this.namedModels();
         const { rooms, devices } = model;
         const aliases = [...this.getNluAliases(names), ...otherLanguageAliases(model, others)];
         const intents = new Nlu(rooms, devices, aliases, {
@@ -7200,7 +7206,7 @@ class Assistant extends Adapter {
     private async buildSttHints(language?: string): Promise<string[]> {
         try {
             const known = language && this.nameLanguages().find(code => code === ioBrokerLanguage(language));
-            const { rooms, devices } = await this.getNluDevices(true, known || undefined);
+            const { rooms, devices } = await this.getNluDevices(known || undefined, true);
             const set = new Set<string>();
             for (const r of rooms) {
                 if (r) {
@@ -7221,17 +7227,17 @@ class Assistant extends Adapter {
 
     /**
      * Device model for the NLU: friendly name, room, type and controls (controlType → state id), with the names of
-     * one language. Cached per language for {@link NLU_DEVICES_TTL_MS}; requests arriving while it is being built wait
-     * for the same build.
+     * one language. Cached per language for {@link NLU_DEVICES_TTL_MS}. While a new one is being built, the last one
+     * answers — unless an enum or name change came after it was built: then the request waits for the new one, which
+     * all requests arriving meanwhile share.
      *
-     * `stale`: while a new model is being built, the last one is good enough (speech recognition hints — a voice
-     * request comes more seldom than once a minute, and the build took ~3 s on vitanova before the recognition
-     * could start). The build still runs, so the answer of the same request has the fresh model.
+     * `anyAge`: the last model will do even after such a change (speech recognition hints: a name more or less only
+     * biases the recognition, and it must not wait).
      *
-     * @param stale the last model will do while a new one is built
      * @param language language of the names; default the voice language
+     * @param anyAge the last model will do whatever changed since
      */
-    private getNluDevices(stale = false, language?: string): Promise<NamedModel> {
+    private getNluDevices(language?: string, anyAge = false): Promise<NamedModel> {
         if (!this.mcp) {
             return Promise.resolve({ rooms: [], devices: [] });
         }
@@ -7248,7 +7254,7 @@ class Assistant extends Adapter {
             void built.result.then(r => {
                 built.done = true;
                 if (r.devices.length) {
-                    this.lastNluDevices.set(nluLang, r);
+                    this.lastNluDevices.set(nluLang, { at: built.at, model: r });
                 } else if (this.nluDevices.get(nluLang) === built) {
                     // An empty model is usually a failed build (the manager not ready yet) — don't keep it for a minute.
                     this.nluDevices.delete(nluLang);
@@ -7257,8 +7263,8 @@ class Assistant extends Adapter {
             entry = built;
         }
         const last = this.lastNluDevices.get(nluLang);
-        if (stale && !entry.done && last) {
-            return Promise.resolve(last);
+        if (!entry.done && last && (anyAge || last.at >= this.nluChangedAt)) {
+            return Promise.resolve(last.model);
         }
         return entry.result;
     }
@@ -7289,8 +7295,23 @@ class Assistant extends Adapter {
     ): Promise<{ language: string; model: NamedModel; others: NamedModel[] }> {
         const first = language || this.requestNameLanguage();
         const rest = this.nameLanguages().filter(code => code !== first);
-        const [model, ...others] = await Promise.all([first, ...rest].map(code => this.getNluDevices(false, code)));
+        const [model, ...others] = await Promise.all([first, ...rest].map(code => this.getNluDevices(code)));
         return { language: first, model, others };
+    }
+
+    /**
+     * The model of the rules in front of smart-text2command: no devices, only the rooms of the last model built (for
+     * "louder in the salon"), without waiting for a build. The rules keep only their own requests there (timers,
+     * alarms, time, weather, volume), and those they find by their words; anything else goes to smart-text2command,
+     * which knows the devices itself. Building the device model for that took 8.7 s on vitanova (2026-12-14), before
+     * smart-text2command was even asked. Asking it first instead does not work: it answers "wie spät ist es" and
+     * "Lautstärke auf 5" with a question about devices. The price: a device named with one of those words ("таймер
+     * полива") is taken for a request of the rules.
+     */
+    private roomsOnlyModel(): { language: string; model: NamedModel; others: NamedModel[] } {
+        const language = this.requestNameLanguage();
+        const rooms = this.lastNluDevices.get(language)?.model.rooms ?? [];
+        return { language, model: { rooms, devices: [] }, others: [] };
     }
 
     private async buildNluDevices(nluLang: ioBroker.Languages): Promise<{ rooms: string[]; devices: NluDevice[] }> {
