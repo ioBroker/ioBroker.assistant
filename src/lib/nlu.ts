@@ -12,6 +12,8 @@
 /** A device as the NLU needs to see it: friendly name, room, type and its controls (controlType → stateId). */
 export interface NluDevice {
     name: string;
+    /** The same device in every language: its primary state id (`deviceKey`), for names in several languages. */
+    key?: string;
     room: string;
     /** type-detector type, e.g. 'light', 'socket', 'dimmer', 'rgb', 'thermostat'. */
     type: string;

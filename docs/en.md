@@ -470,7 +470,8 @@ the instance (a button installs it when there is none).
 - **Questions**: its question ("Which temperature? Living room or bedroom?") opens the microphone of the
   satellite; the next utterance of the same satellite or chat is the answer ("living room"). If it does not fit
   the question, it is handled as a new request. An open question lasts five minutes.
-- It understands **German and English**. A request in another language goes straight on.
+- It understands **German and English**. A request in another language goes straight on. It knows a device by every
+  name of its translated `common.name` once it supports that (proposed together with Russian).
 - With *Confirm switch commands with a beep*, it is a beep instead of the sentence here too.
 
 The chat journal shows the stage as **smart-text2command** with the recognised intent; the details show its whole
@@ -491,6 +492,26 @@ Under **Access / permissions** you control what the assistant may do:
   auto-**translate** the name.
 
 The permissions apply to **all** tiers (rule engine, local LLM, cloud LLM).
+
+### Device names in several languages
+
+A device can have a name in each language, e.g. `Stehlampe` in German and `Торшер` in Russian — for a household that
+speaks two languages, or to present in German and speak Russian at home. The assistant then understands both and
+answers with the name in the language of the request:
+
+- "Schalte die Stehlampe ein" and "Включи торшер" switch the same lamp; the answer says "Stehlampe" or "Торшер".
+- The language of the request is the language of its wake word (table **Language and purpose per wake word**) or, in
+  the chat and in Telegram, the language the question is written in.
+- The cloud model sees both names in the device list (`Торшер / Stehlampe`); the speech recognition gets the names in
+  the language it listens in.
+- The languages are the voice language, the system language and the languages of the wake word table.
+
+To translate all names at once, use **Translate all names** on the tab **Devices**: choose the two languages, check
+the proposals of the model (or of pi-agent) and save. The name goes into the device's own name (`smartName`) where it
+has one, otherwise into the name of its channel or device, which then becomes a translated name
+(`{"de": "Stehlampe", "ru": "Торшер"}`) — that one is also what the admin, the visualisation and smart-text2command
+show. Devices that have a name in the target language already, or whose name is written in another script (a
+Cyrillic name is no German one), are left out.
 
 ---
 
@@ -983,6 +1004,29 @@ train an OpenWakeWord model for it (it synthesises speech samples and trains a s
 the field at the resulting `.onnx`. A reproducible AWS/Terraform training setup is documented separately
 (the `wakeword-training` project). Custom words are a bit less robust than the built-in ones — tune the
 threshold.
+
+### Second check of the wake word (ESPHome satellite apps)
+
+A wake word model small enough to run on a speaker or a tablet wakes up on the TV now and then — and then the TV
+sentence becomes a question that gets answered. A satellite can ask the assistant to check its wake word once more
+before anything is heard. This is for developers of satellite apps (ESPHome API); the assistant does it whenever a
+satellite asks, there is nothing to switch on.
+
+1. The satellite detects the wake word itself, but plays no sound and shows nothing yet.
+2. It starts the pipeline with the flag `USE_WAKE_WORD` (`VoiceAssistantRequest.flags = 2`) and the phrase in
+   `wake_word_phrase`, and streams the audio from about **1.5 s before** its detection (a ring buffer) first, then
+   the live microphone.
+3. The assistant sends `RUN_START` and `WAKE_WORD_START` and lets the speech recognition hear the first 2 s. Then:
+    - the phrase is in the text: `WAKE_WORD_END`, `STT_START`, `STT_VAD_START` — **now** the satellite plays its
+      sound and shows that it listens; everything goes on as usual. A request said in one breath ("Alisa, turn on
+      the light") is already in the recording, the wake word is cut from the text.
+    - it is not: `ERROR` with code `wake-word-timeout` (ESPHome stays silent on it) and `RUN_END`. Nobody is asked,
+      nothing is heard. With "Keep dropped recordings for diagnosis" on, the recording is kept as `…_wake-rejected.wav` with what
+      the recognition heard.
+
+The check uses the speech recognition of the satellites, so it knows every wake word without training; the sound
+comes about a second later than without it. Whisper is asked without hints here — it would write the phrase into
+noise.
 
 ---
 

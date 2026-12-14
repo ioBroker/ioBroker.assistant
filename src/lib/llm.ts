@@ -386,6 +386,17 @@ export class LlmAgent {
         return String(resp.choices[0].message.content || '').trim();
     }
 
+    /**
+     * One prompt, one answer, nothing else (no tools, history or system prompt) — for side jobs whose prompt is built
+     * elsewhere, like translating all device names at once.
+     *
+     * @param prompt the whole request
+     * @param maxTokens limit of the answer
+     */
+    public ask1(prompt: string, maxTokens: number): Promise<string> {
+        return this.complete(prompt, maxTokens);
+    }
+
     /** Translate a short device/room name into `targetLanguage` (single completion, no tools). */
     public async translate(text: string, targetLanguage: string): Promise<string> {
         const trimmed = (text || '').trim();

@@ -484,7 +484,8 @@ unklar sind. Im Reiter **Befehle** (oder im Reiter **Ablauf**) *Gerätebefehle v
 - **Rückfragen**: seine Frage („Welche Temperatur? Wohnzimmer oder Schlafzimmer?") öffnet am Satelliten das
   Mikro; die nächste Äußerung desselben Satelliten oder Chats ist die Antwort („Wohnzimmer"). Passt sie nicht
   zur Frage, wird sie als neue Anfrage behandelt. Eine offene Frage gilt fünf Minuten.
-- Er versteht **Deutsch und Englisch**. Eine Frage in einer anderen Sprache geht direkt weiter.
+- Er versteht **Deutsch und Englisch**. Eine Frage in einer anderen Sprache geht direkt weiter. Ein Gerät kennt er
+  unter jedem Namen seines übersetzten `common.name`, sobald er das kann (zusammen mit Russisch vorgeschlagen).
 - Mit *Schaltbefehle mit einem Ton bestätigen* gibt es auch hier den Ton statt des Satzes.
 
 Im Chat-Journal steht die Stufe als **smart-text2command** mit dem erkannten Intent; die Details zeigen seine
@@ -505,6 +506,26 @@ Unter **Zugriff / Berechtigungen** steuerst du, was der Assistent darf:
   **umbenennen** (mehrsprachig) und den Namen automatisch **übersetzen** lassen.
 
 Die Rechte gelten für **alle** Stufen (Regel-Engine, lokales LLM, Cloud-LLM).
+
+### Gerätenamen in mehreren Sprachen
+
+Ein Gerät kann in jeder Sprache einen Namen haben, z. B. `Stehlampe` auf Deutsch und `Торшер` auf Russisch — für einen
+Haushalt mit zwei Sprachen, oder um auf Deutsch zu präsentieren und zu Hause Russisch zu sprechen. Der Assistent
+versteht dann beide und antwortet mit dem Namen in der Sprache der Anfrage:
+
+- „Schalte die Stehlampe ein“ und „Включи торшер“ schalten dieselbe Lampe; die Antwort sagt „Stehlampe“ bzw. „Торшер“.
+- Die Sprache der Anfrage ist die Sprache ihres Wake-Words (Tabelle **Sprache und Zweck pro Wake-Word**) bzw. im Chat
+  und in Telegram die Sprache, in der die Frage geschrieben ist.
+- Das Cloud-Modell sieht beide Namen in der Geräteliste (`Торшер / Stehlampe`); die Spracherkennung bekommt die Namen
+  in der Sprache, in der sie zuhört.
+- Die Sprachen sind die Sprache der Stimme, die Systemsprache und die Sprachen der Wake-Word-Tabelle.
+
+Alle Namen auf einmal übersetzt **Alle Namen übersetzen** im Reiter **Geräte**: beide Sprachen wählen, die Vorschläge
+des Modells (oder von pi-agent) prüfen und speichern. Der Name kommt in den eigenen Namen des Geräts (`smartName`), wo
+es einen hat, sonst in den Namen seines Kanals oder Geräts, der dann ein übersetzter Name wird
+(`{"de": "Stehlampe", "ru": "Торшер"}`) — den zeigen auch Admin, Visualisierung und smart-text2command. Geräte, die in
+der Zielsprache schon einen Namen haben oder deren Name in einer anderen Schrift steht (ein kyrillischer Name ist kein
+deutscher), bleiben außen vor.
 
 ---
 
@@ -1015,6 +1036,29 @@ Phrase trainierst du dafür ein OpenWakeWord-Modell (es synthetisiert Sprachbeis
 kleinen Klassifikator) und trägst den Pfad zur entstandenen `.onnx` ein. Ein reproduzierbares
 AWS/Terraform-Trainings-Setup ist separat dokumentiert (das Projekt `wakeword-training`). Eigene Wörter sind
 etwas weniger robust als die eingebauten — Schwelle justieren.
+
+### Zweite Prüfung des Wake-Words (Satelliten-Apps mit ESPHome-API)
+
+Ein Wake-Word-Modell, das klein genug für einen Lautsprecher oder ein Tablet ist, springt ab und zu auf den
+Fernseher an — und dann wird der Satz aus dem Fernsehen eine Frage, die beantwortet wird. Ein Satellit kann den
+Assistenten bitten, sein Wake-Word noch einmal zu prüfen, bevor irgendetwas zu hören ist. Das ist für Entwickler von
+Satelliten-Apps (ESPHome-API); der Assistent macht es, sobald ein Satellit darum bittet, einzuschalten gibt es nichts.
+
+1. Der Satellit erkennt das Wake-Word selbst, spielt aber noch keinen Ton und zeigt noch nichts an.
+2. Er startet die Pipeline mit dem Flag `USE_WAKE_WORD` (`VoiceAssistantRequest.flags = 2`) und der Phrase in
+   `wake_word_phrase` und schickt zuerst das Audio ab etwa **1,5 s vor** seiner Erkennung (Ringpuffer), dann das
+   laufende Mikro.
+3. Der Assistent schickt `RUN_START` und `WAKE_WORD_START` und lässt die Spracherkennung die ersten 2 s hören. Dann:
+    - die Phrase steht im Text: `WAKE_WORD_END`, `STT_START`, `STT_VAD_START` — **jetzt** spielt der Satellit seinen
+      Ton und zeigt, dass er zuhört; alles weitere wie gewohnt. Eine Anfrage in einem Atemzug („Alisa, mach das
+      Licht an“) steckt schon in der Aufnahme, das Wake-Word wird aus dem Text geschnitten.
+    - sie fehlt: `ERROR` mit Code `wake-word-timeout` (ESPHome bleibt dabei still) und `RUN_END`. Niemand wird
+      gefragt, nichts ist zu hören. Mit „Verworfene Aufnahmen zur Diagnose behalten“ bleibt die Aufnahme als
+      `…_wake-rejected.wav` mit dem, was die Erkennung gehört hat.
+
+Die Prüfung nutzt die Spracherkennung der Satelliten, kennt also jedes Wake-Word ohne Training; der Ton kommt etwa
+eine Sekunde später als ohne sie. Whisper bekommt hier keine Hinweise — es würde die Phrase sonst in Rauschen
+hineinschreiben.
 
 ---
 

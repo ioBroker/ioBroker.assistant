@@ -1,14 +1,21 @@
 import React from 'react';
 
 import {
+    Alert,
     Box,
     Button,
     Checkbox,
     Chip,
     CircularProgress,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogTitle,
     FormControlLabel,
     IconButton,
     LinearProgress,
+    MenuItem,
+    Select,
     Switch,
     Paper,
     Table,
@@ -58,6 +65,32 @@ interface DeviceAclState extends ConfigGenericState {
     rowStatus: Record<string, 'dirty' | 'saving' | 'saved'>;
     /** Hide devices with read disabled (the dimmed rows). */
     hideDisabled: boolean;
+    /** Dialog "translate all names", null when closed. */
+    names: NamesDialog | null;
+}
+
+/** A proposed translation of a device name from the backend (`translateDeviceNames`). */
+interface NameProposal {
+    stateId: string;
+    room: string;
+    type: string;
+    source: string;
+    translation: string;
+    where: 'smartName' | 'name';
+    /** saved with the others (the user can leave single ones out) */
+    keep: boolean;
+}
+
+interface NamesDialog {
+    from: string;
+    to: string;
+    /** a request to the backend is running */
+    busy: boolean;
+    items: NameProposal[] | null;
+    skipped: { translated: number; 'no-name': number; 'other-script': number } | null;
+    error: string;
+    /** how many were saved, after saving */
+    saved: number | null;
 }
 
 /** type-detector types that are read-only sensors — they cannot be controlled, so "write" is disabled. */
@@ -125,6 +158,7 @@ export default class DeviceAclComponent extends ConfigGeneric<ConfigGenericProps
             translatingKeys: {},
             rowStatus: {},
             hideDisabled: false,
+            names: null,
         };
     }
 
@@ -252,10 +286,14 @@ export default class DeviceAclComponent extends ConfigGeneric<ConfigGenericProps
         if (typeof sn === 'string' && sn) {
             return { value: sn, exact: true, from: '' }; // legacy string applies to every language
         }
+        if (sn && typeof sn === 'object' && sn[lang]) {
+            return { value: sn[lang], exact: true, from: lang };
+        }
+        // the channel/device is named in the language ({de: "Stehlampe", ru: "Торшер"}): that is what the assistant says
+        if (d.autoNames?.[lang]) {
+            return { value: d.autoNames[lang], exact: true, from: lang };
+        }
         if (sn && typeof sn === 'object') {
-            if (sn[lang]) {
-                return { value: sn[lang], exact: true, from: lang };
-            }
             const from = sn.en ? 'en' : Object.keys(sn)[0];
             if (from && sn[from]) {
                 return { value: sn[from], exact: false, from };
@@ -385,10 +423,285 @@ export default class DeviceAclComponent extends ConfigGeneric<ConfigGenericProps
         });
     }
 
-    /** Translate every device that has no exact name in the current language (runs in parallel). */
-    private async translateAllMissing(): Promise<void> {
-        const missing = this.state.devices.filter(d => !this.nameFor(d).exact && !this.state.translatingKeys[d.key]);
-        await Promise.all(missing.map(d => this.translateName(d)));
+    /** Open the dialog "translate all names": from the system language into the language of the names. */
+    private openNamesDialog(): void {
+        const system = this.props.oContext.systemConfig?.language || 'en';
+        const to = this.editLang !== system ? this.editLang : system === 'de' ? 'ru' : 'de';
+        this.setState({
+            names: { from: system, to, busy: false, items: null, skipped: null, error: '', saved: null },
+        });
+    }
+
+    private patchNames(patch: Partial<NamesDialog>): void {
+        this.setState(prev => (prev.names ? { names: { ...prev.names, ...patch } } : null));
+    }
+
+    /** Let the model translate the names of all devices that have none in the target language yet. */
+    private async proposeNames(): Promise<void> {
+        const dialog = this.state.names;
+        if (!dialog) {
+            return;
+        }
+        this.patchNames({ busy: true, error: '', items: null, skipped: null, saved: null });
+        try {
+            const res = (await this.props.oContext.socket.sendTo(this.instanceId, 'translateDeviceNames', {
+                from: dialog.from,
+                to: dialog.to,
+            })) as { items?: Omit<NameProposal, 'keep'>[]; skipped?: NamesDialog['skipped']; error?: string } | null;
+            if (!res || res.error) {
+                this.patchNames({ busy: false, error: res?.error || 'no answer' });
+                return;
+            }
+            this.patchNames({
+                busy: false,
+                items: (res.items || []).map(item => ({ ...item, keep: !!item.translation })),
+                skipped: res.skipped || null,
+            });
+        } catch (e) {
+            this.patchNames({ busy: false, error: (e as Error).message || String(e) });
+        }
+    }
+
+    /** Save the kept translations, then load the list again (the names changed in the objects). */
+    private async saveNames(): Promise<void> {
+        const dialog = this.state.names;
+        if (!dialog?.items) {
+            return;
+        }
+        const items = dialog.items
+            .filter(item => item.keep && item.translation.trim())
+            .map(item => ({ stateId: item.stateId, translation: item.translation }));
+        this.patchNames({ busy: true, error: '' });
+        try {
+            const res = (await this.props.oContext.socket.sendTo(this.instanceId, 'saveDeviceNames', {
+                from: dialog.from,
+                to: dialog.to,
+                items,
+            })) as { saved?: number; failed?: { stateId: string; error: string }[] } | null;
+            const failed = res?.failed || [];
+            this.patchNames({
+                busy: false,
+                saved: res?.saved || 0,
+                items: null,
+                error: failed.length
+                    ? I18n.t('custom_assistant_Not saved: %s', failed.map(f => `${f.stateId} (${f.error})`).join(', '))
+                    : '',
+            });
+            void this.loadDevices();
+        } catch (e) {
+            this.patchNames({ busy: false, error: (e as Error).message || String(e) });
+        }
+    }
+
+    private renderNamesDialog(): React.JSX.Element | null {
+        const dialog = this.state.names;
+        if (!dialog) {
+            return null;
+        }
+        const languageSelect = (value: string, onChange: (value: string) => void, label: string): React.JSX.Element => (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Typography variant="body2">{label}</Typography>
+                <Select
+                    variant="standard"
+                    size="small"
+                    value={value}
+                    disabled={dialog.busy}
+                    onChange={e => onChange(e.target.value)}
+                >
+                    {LANGUAGES.map(l => (
+                        <MenuItem
+                            key={l.value}
+                            value={l.value}
+                        >
+                            {l.label}
+                        </MenuItem>
+                    ))}
+                </Select>
+            </Box>
+        );
+        const kept = dialog.items?.filter(item => item.keep && item.translation.trim()).length || 0;
+        const skipped = dialog.skipped;
+        return (
+            <Dialog
+                open
+                maxWidth="md"
+                fullWidth
+                onClose={() => !dialog.busy && this.setState({ names: null })}
+            >
+                <DialogTitle>{I18n.t('custom_assistant_Translate all names')}</DialogTitle>
+                <DialogContent>
+                    <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{ mb: 2 }}
+                    >
+                        {I18n.t('custom_assistant_names_dialog_hint')}
+                    </Typography>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, mb: 2, flexWrap: 'wrap' }}>
+                        {languageSelect(
+                            dialog.from,
+                            from => this.patchNames({ from, items: null, skipped: null, saved: null }),
+                            I18n.t('custom_assistant_From'),
+                        )}
+                        {languageSelect(
+                            dialog.to,
+                            to => this.patchNames({ to, items: null, skipped: null, saved: null }),
+                            I18n.t('custom_assistant_Into'),
+                        )}
+                        <Button
+                            variant="outlined"
+                            size="small"
+                            disabled={dialog.busy || dialog.from === dialog.to}
+                            startIcon={
+                                dialog.busy && !dialog.items ? <CircularProgress size={14} /> : <TranslateIcon />
+                            }
+                            onClick={() => void this.proposeNames()}
+                        >
+                            {I18n.t('custom_assistant_Translate')}
+                        </Button>
+                    </Box>
+                    {dialog.busy && !dialog.items ? <LinearProgress sx={{ mb: 2 }} /> : null}
+                    {dialog.error ? (
+                        <Alert
+                            severity="error"
+                            sx={{ mb: 2 }}
+                        >
+                            {dialog.error}
+                        </Alert>
+                    ) : null}
+                    {dialog.saved !== null ? (
+                        <Alert
+                            severity="success"
+                            sx={{ mb: 2 }}
+                        >
+                            {I18n.t('custom_assistant_%s names saved', dialog.saved)}
+                        </Alert>
+                    ) : null}
+                    {skipped ? (
+                        <Typography
+                            variant="caption"
+                            component="div"
+                            color="text.secondary"
+                            sx={{ mb: 1 }}
+                        >
+                            {I18n.t(
+                                'custom_assistant_Already named: %s, in another script: %s, without a name: %s',
+                                skipped.translated,
+                                skipped['other-script'],
+                                skipped['no-name'],
+                            )}
+                        </Typography>
+                    ) : null}
+                    {dialog.items && !dialog.items.length ? (
+                        <Typography>{I18n.t('custom_assistant_Nothing to translate')}</Typography>
+                    ) : null}
+                    {dialog.items?.length ? (
+                        <TableContainer
+                            component={Paper}
+                            sx={{ maxHeight: '50vh' }}
+                        >
+                            <Table
+                                size="small"
+                                stickyHeader
+                            >
+                                <TableHead>
+                                    <TableRow>
+                                        <TableCell padding="checkbox">
+                                            <Checkbox
+                                                size="small"
+                                                checked={dialog.items.every(item => item.keep)}
+                                                indeterminate={
+                                                    dialog.items.some(item => item.keep) &&
+                                                    !dialog.items.every(item => item.keep)
+                                                }
+                                                onChange={e =>
+                                                    this.patchNames({
+                                                        items: dialog.items!.map(item => ({
+                                                            ...item,
+                                                            keep: e.target.checked,
+                                                        })),
+                                                    })
+                                                }
+                                            />
+                                        </TableCell>
+                                        <TableCell>{LANGUAGES.find(l => l.value === dialog.from)?.label}</TableCell>
+                                        <TableCell>{LANGUAGES.find(l => l.value === dialog.to)?.label}</TableCell>
+                                        <TableCell>{I18n.t('custom_assistant_room')}</TableCell>
+                                    </TableRow>
+                                </TableHead>
+                                <TableBody>
+                                    {dialog.items.map((item, i) => (
+                                        <TableRow key={item.stateId}>
+                                            <TableCell padding="checkbox">
+                                                <Checkbox
+                                                    size="small"
+                                                    checked={item.keep}
+                                                    onChange={e => {
+                                                        const items = [...dialog.items!];
+                                                        items[i] = { ...item, keep: e.target.checked };
+                                                        this.patchNames({ items });
+                                                    }}
+                                                />
+                                            </TableCell>
+                                            <TableCell>
+                                                <Tooltip
+                                                    title={`${item.stateId} → ${
+                                                        item.where === 'smartName'
+                                                            ? 'smartName'
+                                                            : I18n.t('custom_assistant_name of the object')
+                                                    }`}
+                                                >
+                                                    <span>{item.source}</span>
+                                                </Tooltip>
+                                            </TableCell>
+                                            <TableCell>
+                                                <TextField
+                                                    variant="standard"
+                                                    size="small"
+                                                    fullWidth
+                                                    value={item.translation}
+                                                    onChange={e => {
+                                                        const items = [...dialog.items!];
+                                                        items[i] = {
+                                                            ...item,
+                                                            translation: e.target.value,
+                                                            keep: !!e.target.value.trim(),
+                                                        };
+                                                        this.patchNames({ items });
+                                                    }}
+                                                />
+                                            </TableCell>
+                                            <TableCell>
+                                                {item.room && item.room !== 'No room' ? item.room : '-'}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </TableContainer>
+                    ) : null}
+                </DialogContent>
+                <DialogActions>
+                    {dialog.items?.length ? (
+                        <Button
+                            variant="contained"
+                            disabled={dialog.busy || !kept}
+                            startIcon={dialog.busy ? <CircularProgress size={14} /> : null}
+                            onClick={() => void this.saveNames()}
+                        >
+                            {I18n.t('custom_assistant_Save %s names', kept)}
+                        </Button>
+                    ) : null}
+                    <Button
+                        variant="outlined"
+                        disabled={dialog.busy}
+                        onClick={() => this.setState({ names: null })}
+                    >
+                        {I18n.t('custom_assistant_Close')}
+                    </Button>
+                </DialogActions>
+            </Dialog>
+        );
     }
 
     private getAcl(d: DeviceInfo): { read: boolean; write: boolean } {
@@ -472,21 +785,15 @@ export default class DeviceAclComponent extends ConfigGeneric<ConfigGenericProps
                     >
                         {I18n.t('custom_assistant_change it on the Voice tab')}
                     </Typography>
-                    {(() => {
-                        const missing = this.state.devices.filter(d => !this.nameFor(d).exact).length;
-                        const anyTranslating = Object.keys(this.state.translatingKeys).length > 0;
-                        return (
-                            <Button
-                                size="small"
-                                variant="outlined"
-                                startIcon={anyTranslating ? <CircularProgress size={14} /> : <TranslateIcon />}
-                                disabled={!missing || anyTranslating}
-                                onClick={() => void this.translateAllMissing()}
-                            >
-                                {I18n.t('custom_assistant_Translate all missing (%s)', missing)}
-                            </Button>
-                        );
-                    })()}
+                    <Button
+                        size="small"
+                        variant="outlined"
+                        startIcon={<TranslateIcon />}
+                        disabled={Object.keys(this.state.translatingKeys).length > 0}
+                        onClick={() => this.openNamesDialog()}
+                    >
+                        {I18n.t('custom_assistant_Translate all names')}
+                    </Button>
                     <Box sx={{ flex: 1 }} />
                     <FormControlLabel
                         control={
@@ -645,6 +952,7 @@ export default class DeviceAclComponent extends ConfigGeneric<ConfigGenericProps
                         </TableBody>
                     </Table>
                 </TableContainer>
+                {this.renderNamesDialog()}
             </Box>
         );
     }

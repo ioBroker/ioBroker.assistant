@@ -27,6 +27,22 @@ import {
     type NluDevice,
     type NluIntent,
 } from './lib/nlu';
+import {
+    ioBrokerLanguage,
+    nameLanguages,
+    otherLanguageAliases,
+    otherLanguageNames,
+    requestNameLanguage,
+    type NamedModel,
+} from './lib/deviceNames';
+import {
+    parseTranslations,
+    translationPrompt,
+    translationTarget,
+    withTranslation,
+    type NamedObjects,
+    type TranslationSkip,
+} from './lib/nameTranslation';
 import { TimerManager, formatDuration, type TimerInfo } from './lib/timers';
 import { AlarmManager, formatClock, formatSpokenTime, formatWeekdays, type AlarmInfo } from './lib/alarms';
 import { MemoryStore, buildMemoryPrompt, type MemoryEntry } from './lib/memory';
@@ -267,7 +283,9 @@ const WEATHER_CTX_TTL = 5 * 60 * 1000;
  * How long the NLU device model stays valid. Building it costs a `list_devices` plus a name lookup per
  * device, and one spoken command needs it up to three times (STT hints, NLU, the cloud device list).
  * Enum and name changes drop it at once (see {@link ListCache.onClear}); the TTL only catches devices
- * that were added or renamed elsewhere.
+ * that were added or renamed elsewhere. After it, a request still gets the last model and a new one is built
+ * in the background: on vitanova (2026-12-14) the build took 8.7 s, and as a spoken command comes more seldom than
+ * once a minute, nearly every one waited for it ("light off" answered after 10.5 s, 1.5 s of it smart-text2command).
  */
 const NLU_DEVICES_TTL_MS = 60_000;
 
@@ -284,6 +302,11 @@ const SCRIPT_TOPIC_MS = 2 * 60_000;
  */
 const ESPHOME_FOLLOW_FIRST_MS = 2 * 60_000;
 const ESPHOME_FOLLOW_EVERY_MS = 5 * 60_000;
+/**
+ * How long a wake word switched on from the settings waits for the device's answer — it downloads the model while
+ * handling the switch, so the answer tells whether that worked.
+ */
+const WAKE_WORD_ANSWER_MS = 20_000;
 
 /**
  * Why a request skips the local tiers: it names a script, it answers a question about one, or pictures came with it
@@ -600,6 +623,20 @@ function languageLabel(lang?: string): string {
     return map[lang || 'en'] || 'English';
 }
 
+/** Names per request to the model when translating all device names: its answer must stay short enough to be whole. */
+const NAME_BATCH = 40;
+
+/** A proposed translation of a device name (tab Devices), saved only after the user looked at it. */
+interface NameProposal {
+    stateId: string;
+    room: string;
+    type: string;
+    source: string;
+    translation: string;
+    /** where it goes: the smartName of the state, or `common.name` of the channel/device */
+    where: 'smartName' | 'name';
+}
+
 /** One row of the admin device/ACL editor. */
 interface DeviceListEntry {
     key: string;
@@ -609,6 +646,8 @@ interface DeviceListEntry {
     smartName: string | Record<string, string> | null;
     /** Language-independent fallback name (parent/detector), shown when no smartName exists. */
     autoName: string;
+    /** The translated `common.name` of the device's object ({de: "Stehlampe", ru: "Торшер"}), null for a plain name. */
+    autoNames: Record<string, string> | null;
     type: string;
     room: string;
     stateIds: string[];
@@ -636,15 +675,15 @@ class Assistant extends Adapter {
     private journal: Journal | null = null;
     /** Short-TTL cache for the expensive device/room/function listings; invalidated on enum changes. */
     private listCache: ListCache | null = null;
-    /** The NLU device model of {@link getNluDevices}, shared by all callers (and concurrent requests). */
-    private nluDevices: {
-        key: string;
-        at: number;
-        result: Promise<{ rooms: string[]; devices: NluDevice[] }>;
-        done?: boolean;
-    } | null = null;
-    /** The last device model that was built, also after its time ran out: the speech recognition hints use it. */
-    private lastNluDevices: { key: string; value: { rooms: string[]; devices: NluDevice[] } } | null = null;
+    /**
+     * The NLU device model of {@link getNluDevices} per language of the names, shared by all callers (and concurrent
+     * requests).
+     */
+    private readonly nluDevices = new Map<string, { at: number; result: Promise<NamedModel>; done?: boolean }>();
+    /** The last device model built per language, also after its time ran out, and when its build started. */
+    private readonly lastNluDevices = new Map<string, { at: number; model: NamedModel }>();
+    /** When an enum or name change dropped the device models: one built before it does not answer a request. */
+    private nluChangedAt = 0;
     /** Cache of a `<base>.SET` level state id → its writable boolean sibling switch (`<base>.ON_SET`/`.ON`), or ''. */
     private readonly siblingSwitch = new Map<string, string>();
     /** Tier-1a local LLM (node-llama-cpp), lazily loaded when enabled + installed; null otherwise. */
@@ -913,7 +952,8 @@ class Assistant extends Adapter {
             );
             this.listCache = new ListCache();
             this.listCache.onClear = () => {
-                this.nluDevices = null;
+                this.nluDevices.clear();
+                this.nluChangedAt = Date.now();
             };
             const { tools, denied } = await buildMcpTools(this.mcp, cfg, this.listCache, (id, fb) =>
                 this.resolveDeviceName(id, fb),
@@ -1063,7 +1103,9 @@ class Assistant extends Adapter {
         );
         if (cfg.voiceEnabled) {
             // The first spoken request then has its speech recognition hints at hand instead of building them
-            void this.getNluDevices();
+            for (const language of this.nameLanguages()) {
+                void this.getNluDevices(language);
+            }
             // how the assistant speaks of itself («я сделала»): asks Azure/Polly for their voice list
             void this.detectVoiceGenders();
         }
@@ -1218,7 +1260,7 @@ class Assistant extends Adapter {
                     button: origin.button,
                 }),
             onSpoken: (device, info) => this.reportSpoken(device, info),
-            getHints: () => this.buildSttHints(),
+            getHints: language => this.buildSttHints(language),
             wakeWordLanguage: wakeLanguages.size
                 ? (phrase, config) => wakeWordLanguage(wakeLanguages, phrase, config?.available)
                 : undefined,
@@ -2118,8 +2160,9 @@ class Assistant extends Adapter {
         await this.setStateAsync(`${base}.wakeWords`, { val: config.active.join(','), ack: true });
         // `custom` marks the uploaded ones, so the settings dialog can offer to delete them.
         const words = config.available.map(w => (this.customWakeWords.has(w.id) ? { ...w, custom: true } : w));
+        // `ownWords: false` tells the dialog not to offer the shipped wake words: the device ignores offers.
         await this.setStateAsync(`${base}.availableWakeWords`, {
-            val: JSON.stringify({ max: config.max, words }),
+            val: JSON.stringify({ max: config.max, words, ownWords: config.ownWords }),
             ack: true,
         });
     }
@@ -2275,13 +2318,25 @@ class Assistant extends Adapter {
      * on at that satellite — the device downloads it then. An active older version of the same word is replaced
      * (see {@link activateWakeWord}); when every slot holds another word, it is only offered.
      *
+     * `activated` is the device's answer, not the request: a device that cannot fetch the model, or does not take
+     * wake words from ioBroker at all (`ownWords: false`), answers with its old selection.
+     *
      * @param id id of the shipped wake word (from `listWakeWords` → `bundled`)
      * @param satId satellite state id to switch it on at; without one it is only offered to all
      */
     private async installBundledWakeWord(
         id: string,
         satId: string,
-    ): Promise<{ id: string; phrase: string; activated: boolean; replaced: string[]; full: boolean }> {
+    ): Promise<{
+        id: string;
+        phrase: string;
+        activated: boolean;
+        replaced: string[];
+        full: boolean;
+        /** The device did not answer in time — whether it took the word shows up in its list later. */
+        pending?: boolean;
+        ownWords?: boolean;
+    }> {
         await this.loadCustomWakeWords();
         const word = (await this.loadBundledWakeWords()).find(w => w.id === id);
         if (!word) {
@@ -2299,16 +2354,45 @@ class Assistant extends Adapter {
         }
         const next = activateWakeWord(config.active, config.available, word, config.max);
         if (!next) {
-            return { ...result, full: true };
-        }
-        if (next.active.join(',') !== config.active.join(',')) {
-            this.esphome?.setWakeWords(device, next.active);
+            return { ...result, full: true, ownWords: config.ownWords };
         }
         const phrases = next.replaced.map(r => config.available.find(w => w.id === r)?.phrase || r);
+        if (next.active.join(',') === config.active.join(',')) {
+            return { ...result, activated: true, replaced: phrases, ownWords: config.ownWords };
+        }
+        const answer = await this.switchWakeWords(device, next.active);
+        if (!answer) {
+            return { ...result, pending: true };
+        }
+        if (!answer.active.includes(word.id)) {
+            // The device has already warned in the log (could not activate …).
+            return { ...result, ownWords: answer.ownWords };
+        }
         this.log.info(
             `ESPHome ${device}: wake word ${word.phrase} switched on${phrases.length ? ` instead of ${phrases.join(', ')}` : ''}`,
         );
-        return { ...result, activated: true, replaced: phrases };
+        return { ...result, activated: true, replaced: phrases, ownWords: answer.ownWords };
+    }
+
+    /**
+     * Select wake words on an ESPHome satellite and wait for the configuration it answers with.
+     *
+     * @param device device name
+     * @param ids wake-word ids to listen for
+     * @returns the answer, or null when none came in {@link WAKE_WORD_ANSWER_MS} or the connection dropped
+     */
+    private switchWakeWords(device: string, ids: string[]): Promise<WakeWordConfig | null> {
+        return new Promise((resolve, reject) => {
+            const timer = this.setTimeout(() => resolve(null), WAKE_WORD_ANSWER_MS);
+            const sent = this.esphome?.setWakeWords(device, ids, config => {
+                this.clearTimeout(timer);
+                resolve(config);
+            });
+            if (!sent) {
+                this.clearTimeout(timer);
+                reject(new Error(`satellite ${device} is not connected`));
+            }
+        });
     }
 
     /**
@@ -4436,6 +4520,24 @@ class Assistant extends Adapter {
         // Settings device editor: translate a device name into a target language via the LLM.
         if (obj.command === 'translateName') {
             const { text, targetLang } = (obj.message || {}) as { text?: string; targetLang?: string };
+            if (!this.agent && this.piAgent) {
+                // no own model: pi-agent translates, like all names at once
+                let result: object;
+                try {
+                    const [translation] = await this.translateNameList(
+                        [String(text ?? '').trim()],
+                        '',
+                        String(targetLang || ''),
+                    );
+                    result = { translation };
+                } catch (e) {
+                    result = { error: (e as Error).message };
+                }
+                if (obj.callback) {
+                    this.sendTo(obj.from, obj.command, result, obj.callback);
+                }
+                return;
+            }
             if (!this.agent) {
                 if (obj.callback) {
                     this.sendTo(
@@ -4456,6 +4558,38 @@ class Assistant extends Adapter {
                 if (obj.callback) {
                     this.sendTo(obj.from, obj.command, { error: (e as Error).message }, obj.callback);
                 }
+            }
+            return;
+        }
+
+        // Tab Devices: the names of all devices in another language — first proposed, saved in a second step
+        if (obj.command === 'translateDeviceNames') {
+            const { from, to } = (obj.message || {}) as { from?: string; to?: string };
+            let result: object;
+            try {
+                result = await this.proposeNameTranslations(String(from || ''), String(to || ''));
+            } catch (e) {
+                result = { error: (e as Error).message };
+            }
+            if (obj.callback) {
+                this.sendTo(obj.from, obj.command, result, obj.callback);
+            }
+            return;
+        }
+        if (obj.command === 'saveDeviceNames') {
+            const { from, to, items } = (obj.message || {}) as {
+                from?: string;
+                to?: string;
+                items?: { stateId?: string; translation?: string }[];
+            };
+            const result = await this.saveNameTranslations(
+                String(from || ''),
+                String(to || ''),
+                Array.isArray(items) ? items : [],
+            );
+            this.listCache?.clear(); // the new names show on the next list_devices
+            if (obj.callback) {
+                this.sendTo(obj.from, obj.command, result, obj.callback);
             }
             return;
         }
@@ -5936,8 +6070,12 @@ class Assistant extends Adapter {
      */
     private async buildDeviceContext(): Promise<string> {
         let devices: NluDevice[];
+        let otherNames: Map<string, string[]>;
         try {
-            ({ devices } = await this.getNluDevices());
+            // the names of the voice language; those of the other languages follow ("Торшер / Stehlampe")
+            const { model, others } = await this.namedModels(this.nameLanguages()[0]);
+            devices = model.devices;
+            otherNames = otherLanguageNames(model, others);
         } catch {
             return '';
         }
@@ -5952,7 +6090,8 @@ class Assistant extends Adapter {
                 continue; // hidden from the LLM
             }
             const room = d.room ? `${d.room}, ` : '';
-            lines.push(`- ${d.name} (${room}${d.type}): ${this.describeControls(d)}`);
+            const names = [d.name, ...((d.key && otherNames.get(d.key)) || [])].join(' / ');
+            lines.push(`- ${names} (${room}${d.type}): ${this.describeControls(d)}`);
         }
         const lang = String(this.config.voiceLanguage || this.language || 'en');
         lines.push(...this.satelliteVolumeLines(lang));
@@ -6490,8 +6629,11 @@ class Assistant extends Adapter {
         // Timer intents match device-independently (parse() checks them first), so build the NLU even
         // when no devices are known and always try timers before bailing out.
         const start = Date.now();
-        const { rooms, devices } = await this.getNluDevices();
-        const aliases = this.getNluAliases();
+        // Names in the language of the request; those of the other languages ("Stehlampe" for «Торшер») are synonyms.
+        // With smart-text2command no devices: see roomsOnlyModel.
+        const { language: names, model, others } = this.smartT2c ? this.roomsOnlyModel() : await this.namedModels();
+        const { rooms, devices } = model;
+        const aliases = [...this.getNluAliases(names), ...otherLanguageAliases(model, others)];
         const intents = new Nlu(rooms, devices, aliases, {
             weather: !!(this.config.weatherInstance || '').trim(),
         }).parseAll(question);
@@ -7045,8 +7187,8 @@ class Assistant extends Adapter {
      * language apply to every language). Passed to {@link Nlu} so spoken/typed variants are rewritten to
      * the canonical device/room/action wording before matching.
      */
-    private getNluAliases(): { from: string; to: string }[] {
-        const iso = String(this.config.voiceLanguage || this.language || 'en')
+    private getNluAliases(language?: string): { from: string; to: string }[] {
+        const iso = String(language || this.config.voiceLanguage || this.language || 'en')
             .split('-')[0]
             .toLowerCase();
         return (this.config.nluAliases || [])
@@ -7058,10 +7200,13 @@ class Assistant extends Adapter {
      * Vocabulary hints for STT biasing: the room and device names (in the interaction language), so the
      * speech engine better recognizes those proper nouns — exactly the words the NLU then needs to match.
      * Reuses the cached NLU device model; engines that support soft biasing (Whisper/Azure) consume it.
+     *
+     * @param language language the recognition listens in (the one of the wake word); default the voice language
      */
-    private async buildSttHints(): Promise<string[]> {
+    private async buildSttHints(language?: string): Promise<string[]> {
         try {
-            const { rooms, devices } = await this.getNluDevices(true);
+            const known = language && this.nameLanguages().find(code => code === ioBrokerLanguage(language));
+            const { rooms, devices } = await this.getNluDevices(known || undefined, true);
             const set = new Set<string>();
             for (const r of rooms) {
                 if (r) {
@@ -7081,45 +7226,92 @@ class Assistant extends Adapter {
     }
 
     /**
-     * Device model for the NLU: friendly name, room, type and controls (controlType → state id). Cached
-     * for {@link NLU_DEVICES_TTL_MS}; requests arriving while it is being built wait for the same build.
+     * Device model for the NLU: friendly name, room, type and controls (controlType → state id), with the names of
+     * one language. Cached per language for {@link NLU_DEVICES_TTL_MS}. While a new one is being built, the last one
+     * answers — unless an enum or name change came after it was built: then the request waits for the new one, which
+     * all requests arriving meanwhile share.
      *
-     * `stale`: while a new model is being built, the last one is good enough (speech recognition hints — a voice
-     * request comes more seldom than once a minute, and the build took ~3 s on vitanova before the recognition
-     * could start). The build still runs, so the answer of the same request has the fresh model.
+     * `anyAge`: the last model will do even after such a change (speech recognition hints: a name more or less only
+     * biases the recognition, and it must not wait).
+     *
+     * @param language language of the names; default the voice language
+     * @param anyAge the last model will do whatever changed since
      */
-    private getNluDevices(stale = false): Promise<{ rooms: string[]; devices: NluDevice[] }> {
+    private getNluDevices(language?: string, anyAge = false): Promise<NamedModel> {
         if (!this.mcp) {
             return Promise.resolve({ rooms: [], devices: [] });
         }
-        // Match names in the assistant's interaction language (voice language, else system) so a
-        // Russian command matches Russian smartNames.
-        const nluLang = (this.config.voiceLanguage || this.language || 'en') as ioBroker.Languages;
+        // Names in the language they are said in, so a Russian command matches Russian names
+        const nluLang = language || this.nameLanguages()[0];
         const now = Date.now();
-        let entry = this.nluDevices;
-        if (!entry || entry.key !== nluLang || now - entry.at >= NLU_DEVICES_TTL_MS) {
-            const built: NonNullable<typeof this.nluDevices> = {
-                key: nluLang,
+        let entry = this.nluDevices.get(nluLang);
+        if (!entry || now - entry.at >= NLU_DEVICES_TTL_MS) {
+            const built: { at: number; result: Promise<NamedModel>; done?: boolean } = {
                 at: now,
-                result: this.buildNluDevices(nluLang),
+                result: this.buildNluDevices(nluLang as ioBroker.Languages),
             };
-            this.nluDevices = built;
+            this.nluDevices.set(nluLang, built);
             void built.result.then(r => {
                 built.done = true;
                 if (r.devices.length) {
-                    this.lastNluDevices = { key: nluLang, value: r };
-                } else if (this.nluDevices === built) {
+                    this.lastNluDevices.set(nluLang, { at: built.at, model: r });
+                } else if (this.nluDevices.get(nluLang) === built) {
                     // An empty model is usually a failed build (the manager not ready yet) — don't keep it for a minute.
-                    this.nluDevices = null;
+                    this.nluDevices.delete(nluLang);
                 }
             });
             entry = built;
         }
-        const last = this.lastNluDevices;
-        if (stale && !entry.done && last?.key === nluLang) {
-            return Promise.resolve(last.value);
+        const last = this.lastNluDevices.get(nluLang);
+        if (!entry.done && last && (anyAge || last.at >= this.nluChangedAt)) {
+            return Promise.resolve(last.model);
         }
         return entry.result;
+    }
+
+    /**
+     * Languages the names of devices and rooms are kept in: the voice language first, then the language of the system
+     * and those of the wake words. A house named in German and Russian can be talked to in both.
+     */
+    private nameLanguages(): string[] {
+        const primary = String(this.config.voiceLanguage || this.language || 'en');
+        const wake = [...this.wakeWordProfiles().values()].map(profile => profile.language);
+        return nameLanguages(primary, [this.language || '', ...wake]);
+    }
+
+    /** The language the current request names its devices in (the question's, else its wake word's, else the voice language). */
+    private requestNameLanguage(): string {
+        const store = this.requestOrigin.getStore();
+        return requestNameLanguage(this.nameLanguages(), store?.language || '', store?.listenLanguage || '');
+    }
+
+    /**
+     * The device model in `language` and those of the other name languages ({@link nameLanguages}), built in parallel.
+     *
+     * @param language language of the names of the first model; default the one of the current request
+     */
+    private async namedModels(
+        language?: string,
+    ): Promise<{ language: string; model: NamedModel; others: NamedModel[] }> {
+        const first = language || this.requestNameLanguage();
+        const rest = this.nameLanguages().filter(code => code !== first);
+        const [model, ...others] = await Promise.all([first, ...rest].map(code => this.getNluDevices(code)));
+        return { language: first, model, others };
+    }
+
+    /**
+     * The model of the rules in front of smart-text2command: no devices, only the rooms of the last model built (for
+     * "louder in the salon"), without waiting for a build. The rules keep only their own requests there (timers,
+     * alarms, time, weather, volume), and those they find by their words; anything else goes to smart-text2command,
+     * which knows the devices itself. Building the device model for that took 8.7 s on vitanova (2026-12-14), before
+     * smart-text2command was even asked. Asking it first instead does not work: it answers "wie spät ist es" and
+     * "Lautstärke auf 5" with a question about devices. The price: a device named with one of those words ("таймер
+     * полива") is taken for a request of the rules.
+     */
+    private roomsOnlyModel(): { language: string; model: NamedModel; others: NamedModel[] } {
+        const language = this.requestNameLanguage();
+        const rooms = this.lastNluDevices.get(language)?.model.rooms ?? [];
+        return { language, model: { rooms, devices: [] }, others: [] };
     }
 
     private async buildNluDevices(nluLang: ioBroker.Languages): Promise<{ rooms: string[]; devices: NluDevice[] }> {
@@ -7192,6 +7384,7 @@ class Assistant extends Adapter {
                     );
                     devices.push({
                         name,
+                        key: deviceKey(stateIds),
                         room: roomName,
                         type: String(dev.deviceType ?? ''),
                         controls,
@@ -10483,16 +10676,26 @@ class Assistant extends Adapter {
                     const key = deviceKey(stateIds);
                     // The multi-language editor needs the raw smartName map plus the language-independent
                     // "auto" (parent/detector) name it falls back to; `name` is the resolved display name.
-                    const [name, smartName, autoName] = await Promise.all([
+                    const [name, smartName, autoName, owner] = await Promise.all([
                         this.resolveDeviceName(key, String(dev.deviceName ?? ''), language),
                         this.rawSmartName(key),
                         this.resolveParentName(key, String(dev.deviceName ?? ''), language),
+                        this.nameObjectOf(key),
                     ]);
+                    const named = owner?.obj.common?.name;
                     out.push({
                         key,
                         name,
                         smartName,
                         autoName,
+                        autoNames:
+                            named && typeof named === 'object'
+                                ? Object.fromEntries(
+                                      Object.entries(named).filter(
+                                          (entry): entry is [string, string] => typeof entry[1] === 'string',
+                                      ),
+                                  )
+                                : null,
                         type: String(dev.deviceType ?? ''),
                         room: String(room.roomName ?? ''),
                         stateIds,
@@ -10551,7 +10754,17 @@ class Assistant extends Adapter {
         // 1. User-edited smartName on the primary state wins over everything.
         try {
             const own = await this.getForeignObjectAsync(stateId);
+            const raw = (own?.common as { smartName?: unknown } | undefined)?.smartName;
             const sn = this.smartNameOf(own, lang);
+            // …except where it has no entry for the language and falls back to English or German, while the object of
+            // the device is named in it ({de: "Stehlampe", ru: "Торшер"}): a Russian request is to hear «Торшер»
+            if (sn && lang && raw && typeof raw === 'object' && !(raw as Record<string, unknown>)[lang]) {
+                const owner = await this.nameObjectOf(stateId);
+                const named = owner?.obj.common?.name;
+                if (named && typeof named === 'object' && (named as Record<string, string>)[lang]) {
+                    return (named as Record<string, string>)[lang];
+                }
+            }
             if (sn) {
                 return sn;
             }
@@ -10564,25 +10777,33 @@ class Assistant extends Adapter {
 
     /** The "auto" name: walk up to the enclosing channel/device/folder (ignores smartName). */
     private async resolveParentName(stateId: string, fallback: string, lang?: ioBroker.Languages): Promise<string> {
+        const owner = await this.nameObjectOf(stateId);
+        return (owner && this.objectName(owner.obj, owner.id, lang)) || fallback;
+    }
+
+    /**
+     * The object whose `common.name` names the device of a state, like ioBroker.iot does: the parent, and when that is
+     * a channel/device/folder inside a device, the device. Null when there is none with a name.
+     */
+    private async nameObjectOf(stateId: string): Promise<{ id: string; obj: ioBroker.Object } | null> {
         if (!stateId || !stateId.includes('.')) {
-            return fallback;
+            return null;
         }
         const arr = stateId.split('.');
         arr.pop();
         const parentId = arr.join('.');
         if (!parentId) {
-            return fallback;
+            return null;
         }
         let parent: ioBroker.Object | null | undefined;
         try {
             parent = await this.getForeignObjectAsync(parentId);
         } catch {
-            return fallback;
+            return null;
         }
         if (!parent?.common?.name) {
-            return fallback;
+            return null;
         }
-        let name = this.objectName(parent, parentId, lang);
         if (parent.type === 'channel' || parent.type === 'device' || parent.type === 'folder') {
             arr.pop();
             const grandId = arr.join('.');
@@ -10590,14 +10811,165 @@ class Assistant extends Adapter {
                 try {
                     const grand = await this.getForeignObjectAsync(grandId);
                     if (grand?.type === 'device' && grand.common?.name) {
-                        name = this.objectName(grand, grandId, lang);
+                        return { id: grandId, obj: grand };
                     }
                 } catch {
-                    /* keep parent name */
+                    /* keep the parent */
                 }
             }
         }
-        return name || fallback;
+        return { id: parentId, obj: parent };
+    }
+
+    /** The smartName of a device's state and the `common.name` of its object, for translating its name. */
+    private async namedObjects(stateId: string): Promise<NamedObjects> {
+        let state: ioBroker.Object | null | undefined = null;
+        try {
+            state = await this.getForeignObjectAsync(stateId);
+        } catch {
+            /* no smartName then */
+        }
+        const owner = await this.nameObjectOf(stateId);
+        return {
+            stateId,
+            smartName: (state?.common as { smartName?: unknown } | undefined)?.smartName,
+            nameId: owner?.id || '',
+            name: owner?.obj.common?.name,
+        };
+    }
+
+    /**
+     * Translations of the names of all devices from `from` into `to`, made by the cloud model (or pi-agent) in a few
+     * requests. Devices that are named in `to` already, have no name or whose name is in another script are skipped.
+     *
+     * @param from language of the names that are there
+     * @param to language to translate into
+     */
+    private async proposeNameTranslations(
+        from: string,
+        to: string,
+    ): Promise<{ items?: NameProposal[]; skipped?: Record<TranslationSkip, number>; error?: string }> {
+        const source = ioBrokerLanguage(from);
+        const target = ioBrokerLanguage(to);
+        if (!source || !target || source === target) {
+            return { error: 'choose two different languages' };
+        }
+        if (!this.agent && !this.piAgent) {
+            return { error: this.ready ? 'translating needs an LLM provider or pi-agent' : 'agent not ready' };
+        }
+        const skipped: Record<TranslationSkip, number> = { translated: 0, 'no-name': 0, 'other-script': 0 };
+        const planned: { device: DeviceListEntry; source: string; where: NameProposal['where'] }[] = [];
+        const seen = new Set<string>();
+        for (const device of await this.getDeviceList(source as ioBroker.Languages)) {
+            if (seen.has(device.key)) {
+                continue;
+            }
+            seen.add(device.key);
+            const plan = translationTarget(await this.namedObjects(device.key), source, target);
+            if (typeof plan === 'string') {
+                skipped[plan]++;
+            } else {
+                planned.push({ device, source: plan.source, where: plan.where });
+            }
+        }
+        const names = [...new Set(planned.map(item => item.source))];
+        const translated = new Map<string, string>();
+        for (let i = 0; i < names.length; i += NAME_BATCH) {
+            const batch = names.slice(i, i + NAME_BATCH);
+            const list = await this.translateNameList(batch, source, target);
+            batch.forEach((name, k) => translated.set(name, list[k]));
+        }
+        this.log.info(
+            `Device names ${source} → ${target}: ${planned.length} proposed (${names.length} different), ` +
+                `${skipped.translated} already named, ${skipped['other-script']} in another script, ${skipped['no-name']} without a name`,
+        );
+        return {
+            items: planned.map(({ device, source: name, where }) => ({
+                stateId: device.key,
+                room: device.room,
+                type: device.type,
+                source: name,
+                translation: translated.get(name) || '',
+                where,
+            })),
+            skipped,
+        };
+    }
+
+    /** One request to the model (or pi-agent) for a list of names; throws when the answer is not such a list. */
+    private async translateNameList(names: string[], from: string, to: string): Promise<string[]> {
+        const prompt = translationPrompt(names, from ? languageLabel(from) : '', languageLabel(to));
+        let answer: string;
+        if (this.agent) {
+            answer = await this.agent.ask1(prompt, Math.min(4000, 200 + names.length * 40));
+        } else if (this.piAgent) {
+            answer = await this.piAgent.ask({
+                text: prompt,
+                conversation: 'assistant-device-names',
+                instructions: 'You translate names of smart-home devices. Answer with the JSON array only.',
+            });
+        } else {
+            throw new Error('translating needs an LLM provider or pi-agent');
+        }
+        const list = parseTranslations(answer, names.length);
+        if (!list) {
+            throw new Error(`the model did not answer with a list of ${names.length} names`);
+        }
+        return list;
+    }
+
+    /**
+     * Write the translations the user kept: into the smartName where the device has one, else into `common.name` of
+     * its object, which becomes a translated name. Each place is looked up again — the proposal came from the browser.
+     *
+     * @param from language of the names that were there
+     * @param to language of the translations
+     * @param items the translations per device (`stateId` = its primary state)
+     */
+    private async saveNameTranslations(
+        from: string,
+        to: string,
+        items: { stateId?: string; translation?: string }[],
+    ): Promise<{ saved: number; failed: { stateId: string; error: string }[] }> {
+        const source = ioBrokerLanguage(from);
+        const target = ioBrokerLanguage(to);
+        const failed: { stateId: string; error: string }[] = [];
+        if (!source || !target || source === target) {
+            return { saved: 0, failed: [{ stateId: '', error: 'choose two different languages' }] };
+        }
+        const written = new Set<string>();
+        let saved = 0;
+        for (const item of items.slice(0, 2000)) {
+            const stateId = String(item.stateId || '');
+            const translation = String(item.translation || '').trim();
+            if (!stateId || !translation) {
+                continue;
+            }
+            try {
+                const objects = await this.namedObjects(stateId);
+                const plan = translationTarget(objects, source, target);
+                if (typeof plan === 'string') {
+                    // one channel names several devices: written for the first of them already
+                    if (!(plan === 'translated' && (written.has(objects.nameId) || written.has(stateId)))) {
+                        failed.push({ stateId, error: plan });
+                    }
+                    continue;
+                }
+                const common =
+                    plan.where === 'smartName'
+                        ? { smartName: withTranslation(objects.smartName, source, target, translation) }
+                        : { name: withTranslation(objects.name, source, target, translation) };
+                await this.extendForeignObjectAsync(plan.objectId, { common } as Partial<ioBroker.Object>);
+                written.add(plan.objectId);
+                saved++;
+            } catch (e) {
+                failed.push({ stateId, error: (e as Error).message });
+            }
+        }
+        this.log.info(
+            `Device names ${source} → ${target}: ${saved} saved${failed.length ? `, ${failed.length} not` : ''}`,
+        );
+        return { saved, failed };
     }
 
     /** Raw `common.smartName` of a state (string | translated map | null) for the multi-language editor. */
