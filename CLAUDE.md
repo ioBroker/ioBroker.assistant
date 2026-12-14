@@ -20,7 +20,32 @@ Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`
 
 **Fertig:**
 - **Gerätenamen in mehreren Sprachen** (Nutzerwunsch 2026-12-13: Präsentationen auf Deutsch, selbst lieber Russisch;
-  nicht committet, nicht live). `src/lib/deviceNames.ts`: `nameLanguages` (Stimme/System + Wake-Word-Sprachen),
+  PR #67, live auf vitanova seit 2026-12-13 zusammen mit smart-text2command aus dem Fork `feat/russian` (50cdf07, liest
+  auch `smartName` — dort stehen die russischen Namen von iot/Alexa) und `nluEngine: smart-text2command`; Räume
+  Schlafzimmer/Salon/Cockpit dort auf `{de, ru}` umgestellt; Freigaben in smart-text2command macht der Nutzer.
+  smart-text2command (Fork, Branch `feat/aliases-device-list` auf `feat/russian`, PR #29 gestapelt auf #28) übersprang **jeden Alias-State** und kannte als Schalter nur die Rolle genau `switch` → auf
+  vitanova (alle Geräte in `alias.0`) 1 Gerät; im Fork (2026-12-14, Commits 33a4aea, a809814, 0bcd202, live): Alias zählt, wenn seine
+  Ziele existieren, Ziele im Fingerprint (`Capability.aliasOf`, umgebogen = neue Freigabe, `PolicyEngine` löst sie vor
+  dem Schreiben neu auf), `switch.*` = an/aus außer `switch.lock*`/`switch.gate`, `output.result` kürzt lange
+  Analyse-Listen statt `RESULT_TOO_LARGE` → 79 Geräte; `DeviceRecord.deviceType` per `@iobroker/type-detector`
+  (`src/devices/DeviceType.ts`, nur sichtbare Geräte) → Admin zeigt `DeviceTypeIcon` aus gui-components. Geräteliste
+  gruppierbar nach Räumen/Funktionen (nur ohne Filter, Wahl in localStorage): `listDevices {groupBy}` → `groups`
+  (`src/devices/DeviceGroups.ts`), Gruppe lädt ihre Geräte beim Aufklappen, sendTo `setDevicesEnabled {room|functionId,
+  enabled}` = alle der Gruppe (`DeviceCatalog.setEnabledMany`, einmal gespeichert). System-Intents im Reiter Intents
+  anklickbar = `SystemIntentView` (Beispiele aller Sprachen, nur lesen). Gruppenkopf „Ein/Aus freigeben“: sendTo
+  `approveDeviceGroup {room|functionId}` = Vorschau (`pendingSwitchApprovals`: turnOn/turnOff/getState der onOff-States),
+  mit `items` + `enable` = nur noch offene Elemente der Gruppe freigeben (`DeviceCatalog.approveAcross`). Admin merkt
+  Reiter/Filter/Gruppen in localStorage (`useStoredState`), „Ausführen“ im Testlabor bewusst nicht. vitanova:
+  `enum.functions.lighting` ru „Светильник“ → „Подсветка“ (2026-12-14). **Geräteliste übersichtlicher** (Nutzerwunsch
+  2026-12-14): `src/devices/DeviceControl.ts` (`controlState` off/pending/ready, `controlAbilities`, `defaultApprovals` =
+  turnOn/turnOff/getState + getValue lesbarer Werte, nie setValue/press); kompakte Zeilen (Name per `deviceLabel`, darunter
+  displayName · id, Status-Chip nur bei prüfen/fehlt), Chip Sprachsteuerung (aus / keine Freigabe = Klick gibt die
+  üblichen frei / Schalten · Einstellen …), Schalter = sendTo `setVoiceControl {deviceId,on}` (an ohne Freigaben =
+  übliche freigeben); Karte: „Alles freigeben“ / „Nur lesen“ / „Freigaben entziehen“; `listDevices {state, hideInactive}`
+  + `states`-Zähler, Gruppen `ready`, Kopf „6 steuerbar · 2 ohne Freigabe · 10 aus“, Gruppenknopf „Alle freigeben“ =
+  übliche Aktionen; „Nicht aktive ausblenden“ (Ansicht, Gruppen bleiben); Übersicht-Hinweis `pendingDevices` mit
+  „Anzeigen“. Im Browser auf vitanova angesehen. Committet als c8434df (PR #29, 2026-12-14). Admin-Fix 891bc54: `createRequire(__filename)` erst beim
+  ersten Gebrauch, sonst ReferenceError im Browser). `src/lib/deviceNames.ts`: `nameLanguages` (Stimme/System + Wake-Word-Sprachen),
   `requestNameLanguage` (Sprache der Frage, sonst Wake-Word-Sprache), `otherLanguageAliases` (Namen der anderen
   Sprachen per `NluDevice.key` = `deviceKey` als Aliase auf den Namen der Anfrage-Sprache), `otherLanguageNames`.
   `main.ts`: NLU-Gerätemodell **pro Sprache** gecacht (`nluDevices`/`lastNluDevices` = Maps), `namedModels()`,
