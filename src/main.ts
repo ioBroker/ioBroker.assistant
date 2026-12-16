@@ -72,7 +72,7 @@ import { benchmarkCases, runBenchmark } from './lib/llmBenchmark';
 import { resolveApiKey, resolveVoiceCredentials, type LlmKey } from './lib/credentials';
 import { ConversationStore, type ConversationTurn } from './lib/context';
 import { PendingQuestions, ANY_SOURCE, ASK_TIMEOUT_MS, endsWithQuestion } from './lib/ask';
-import { isLateReply } from './lib/messages';
+import { isLateReply, readTranscribeRequest } from './lib/messages';
 import { PresenceTracker, buildPresencePrompt, parsePresenceRows, type PresenceInfo } from './lib/presence';
 import { describeTargets, findTarget, isBroadcast, parseTargetRows, type TargetGroup } from './lib/targets';
 import { matchRoutine, parseRoutineRows, type Routine } from './lib/routines';
@@ -4765,6 +4765,11 @@ class Assistant extends Adapter {
             return;
         }
 
+        if (obj.command === 'transcribe') {
+            await this.onTranscribe(obj);
+            return;
+        }
+
         if (obj.command !== 'ask') {
             return;
         }
@@ -4938,6 +4943,35 @@ class Assistant extends Adapter {
         const start = Date.now();
         const text = (await engines.stt.transcribe(pcm, sampleRate, language, await this.buildSttHints())).trim();
         return { text, sttMs: Date.now() - start, audioMs };
+    }
+
+    /**
+     * Message `transcribe` `{audio, format, sampleRate?, language?}` → `{text}`: only the text of a recording, with the
+     * speech recognition of the Voice tab, without an answer. For callers that answer themselves, e.g. Mio of admin.
+     */
+    private async onTranscribe(obj: ioBroker.Message): Promise<void> {
+        const caller = String(obj.from || '').replace(/^system\.adapter\./, '') || 'unknown';
+        const request = readTranscribeRequest(obj.message);
+        let result: { text: string } | { error: string };
+        if ('error' in request) {
+            result = request;
+        } else if (!this.ready) {
+            result = { error: 'agent not ready' };
+        } else {
+            try {
+                const res = await this.transcribeAsk({ ...request, language: request.language || undefined });
+                this.log.debug(
+                    `Transcribed ${res.audioMs} ms of audio for ${caller} in ${res.sttMs} ms: ${res.text ? `"${res.text}"` : '(nothing)'}`,
+                );
+                result = { text: res.text };
+            } catch (e) {
+                this.log.warn(`Recording of ${caller} not recognised: ${(e as Error).message}`);
+                result = { error: (e as Error).message };
+            }
+        }
+        if (obj.callback) {
+            this.sendTo(obj.from, obj.command, result, obj.callback);
+        }
     }
 
     /** Reply to a voice message in which speech recognition found nothing. */

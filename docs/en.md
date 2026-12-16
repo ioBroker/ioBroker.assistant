@@ -188,6 +188,9 @@ missed hand-over.
 - A script can send a recording instead of text: `sendTo('assistant.0', 'ask', { audio: <base64>,
   format: 'ogg', source: 'script' }, cb)` → `{ answer, heard }` (`heard` = the recognized text). `wav` and
   `pcm` (16-bit mono, `sampleRate`) need no ffmpeg, everything else (ogg, mp3, m4a …) does.
+- Only the text of a recording, without an answer: `sendTo('assistant.0', 'transcribe', { audio: <base64>,
+  format: 'webm', language: 'de' }, cb)` → `{ text }`, with the speech recognition of the Voice tab. The admin
+  adapter uses it when Mio of the health page listens with the speech recognition of the assistant.
 - **Photos** from Telegram go to the cloud model with their caption as the question (without one: "What is in
   this picture?"); an album is one question. A script sends pictures the same way: `sendTo('assistant.0', 'ask',
   { text, images: [{ data: <base64>, mimeType: 'image/jpeg' }] }, cb)` — JPEG, PNG, GIF or WebP, at most 4, each

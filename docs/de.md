@@ -196,6 +196,9 @@ Test zeigt das als verpasste Abgabe.
 - Aus einem Skript geht statt Text auch eine Aufnahme: `sendTo('assistant.0', 'ask', { audio: <base64>,
   format: 'ogg', source: 'skript' }, cb)` → `{ answer, heard }` (`heard` = erkannter Text). `wav` und `pcm`
   (16 Bit mono, `sampleRate`) gehen ohne ffmpeg, alles andere (ogg, mp3, m4a …) mit.
+- Nur der Text einer Aufnahme, ohne Antwort: `sendTo('assistant.0', 'transcribe', { audio: <base64>,
+  format: 'webm', language: 'de' }, cb)` → `{ text }`, mit der Spracherkennung des Reiters Sprache. Der
+  Admin-Adapter nutzt das, wenn Mio auf der Seite Systemzustand mit der Spracherkennung des Assistenten zuhört.
 - **Fotos** aus Telegram gehen mit ihrer Bildunterschrift als Frage an das Cloud-Modell (ohne: „Was ist auf diesem
   Bild?“); ein Album ist eine Frage. Ein Skript schickt Bilder genauso: `sendTo('assistant.0', 'ask', { text,
   images: [{ data: <base64>, mimeType: 'image/jpeg' }] }, cb)` — JPEG, PNG, GIF oder WebP, höchstens 4, je unter
