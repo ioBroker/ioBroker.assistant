@@ -90,6 +90,25 @@ test('parseClockTime: spelled-out numbers (#68)', () => {
     assert.equal(parseClockTime('stelle einen Wecker'), null);
 });
 
+test('parseClockTime: "M nach/vor H" and "M past H"', () => {
+    assert.deepEqual(parseClockTime('zwanzig nach sieben'), { hour: 7, minute: 20 });
+    assert.deepEqual(parseClockTime('um 20 nach 7'), { hour: 7, minute: 20 });
+    assert.deepEqual(parseClockTime('zehn vor acht'), { hour: 7, minute: 50 });
+    assert.deepEqual(parseClockTime('fünf nach halb acht'), { hour: 7, minute: 35 });
+    assert.deepEqual(parseClockTime('fünf vor halb acht'), { hour: 7, minute: 25 });
+    assert.deepEqual(parseClockTime('fünfundzwanzig nach elf'), { hour: 11, minute: 25 });
+    assert.deepEqual(parseClockTime('zehn vor acht abends'), { hour: 19, minute: 50 });
+    assert.deepEqual(parseClockTime('twenty past seven'), { hour: 7, minute: 20 });
+    assert.deepEqual(parseClockTime('twenty five past seven pm'), { hour: 19, minute: 25 });
+    // the forms that were there before stay
+    assert.deepEqual(parseClockTime('viertel nach sieben'), { hour: 7, minute: 15 });
+    assert.deepEqual(parseClockTime('quarter to eight'), { hour: 7, minute: 45 });
+    // a unit after the hour: no clock time
+    assert.equal(parseClockTime('5 nach 10 Minuten'), null);
+    // "to" stays out: a level command is no clock time
+    assert.equal(parseClockTime('set lamp 2 to 5'), null);
+});
+
 test('NLU: spelled-out numbers in alarms and timers (#68)', () => {
     const expectAlarm = (text, hour, minute) => {
         const r = nlu.parse(text);
@@ -110,6 +129,9 @@ test('NLU: spelled-out numbers in alarms and timers (#68)', () => {
     expectAlarm('Weck mich um ein Uhr', 1, 0);
     expectAlarm('Weck mich um halb acht', 7, 30);
     expectAlarm('Weck mich um viertel nach sieben', 7, 15);
+    expectAlarm('Weck mich um zwanzig nach sieben', 7, 20);
+    expectAlarm('Weck mich um zehn vor acht', 7, 50);
+    expectAlarm('Wake me up at twenty past seven', 7, 20);
     assert.equal(nlu.parse('Hast du einen Wecker?').action, 'alarmQuery');
     expectTimer('Timer zwanzig Minuten', 1200);
     expectTimer('Timer fünf Minuten', 300);

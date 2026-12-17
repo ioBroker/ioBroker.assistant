@@ -237,10 +237,13 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (@GermanBluefox) Alarms/timers: spelled-out numbers like "fünfzehn Uhr" or "zwanzig Minuten" are recognized, "einen" is no longer read as 1 o'clock (#68)
+* (@GermanBluefox) Clock times like "zwanzig nach sieben", "zehn vor acht" or "twenty past seven" are understood (were 20:00 and 10:00)
+
 ### 1.21.0 (2026-12-17)
 * (@GermanBluefox) Message `transcribe`: only the text of a recording, without an answer (for Mio of admin)
 * (@GermanBluefox) Commands to the controls of a satellite are confirmed with ack
-* (GermanBluefox) Alarms/timers: spelled-out numbers like "fünfzehn Uhr" or "zwanzig Minuten" are recognized, "einen" is no longer read as 1 o'clock (#68)
 
 ### 1.20.0 (2026-12-14)
 * (@GermanBluefox) Device names in several languages: a device named "Stehlampe" in German and "Торшер" in Russian is understood by both names, and the answer uses the language of the request (the language of the wake word, or the language a chat question is written in). "Translate all names" on the tab Devices proposes translations, which are checked and saved in a table
