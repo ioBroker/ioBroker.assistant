@@ -894,6 +894,12 @@ test('deferred: a clock time, with the day when it is said', () => {
     assert.deepEqual(at('Rollo morgen um 7:30 auf 50 Prozent'), { hour: 7, minute: 30, day: 1 });
     assert.deepEqual(at('Licht übermorgen um 6 Uhr an'), { hour: 6, minute: 0, day: 2 });
     assert.deepEqual(at('Licht at 10 pm off'), { hour: 22, minute: 0 });
+    // spelled out (#68): before, "um fünfzehn Uhr" switched right away
+    assert.deepEqual(at('Licht um fünfzehn Uhr aus'), { hour: 15, minute: 0 });
+    assert.deepEqual(at('Licht um zwanzig nach sieben aus'), { hour: 7, minute: 20 });
+    assert.deepEqual(at('Rollo um zehn vor acht auf 50 Prozent'), { hour: 7, minute: 50 });
+    // a spelled-out percent stays a level, no clock time
+    assert.equal(nlu.parseAll('Rollo um zwanzig Prozent')[0].at, undefined);
 });
 
 test('deferred: what is unclear goes to the LLM, nothing runs now', () => {

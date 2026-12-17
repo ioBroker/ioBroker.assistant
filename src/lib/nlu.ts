@@ -819,10 +819,11 @@ const DURATION_PHRASES: [RegExp, string][] = [
 const DELAY_PREPOSITION_RE = /(?<![\p{L}])(?:in|nach|через|after)\s+/gu;
 /**
  * A clock time that cannot be anything else: "22:30", "7 Uhr", "7 o'clock", "7 pm", "в 7 часов", "в 10 вечера",
- * "halb acht" — unlike a bare "um 3", which is as often "um 3 lauter" or "um 20 Prozent".
+ * "halb acht", "zwanzig nach sieben", "twenty past seven" — unlike a bare "um 3", which is as often "um 3 lauter" or
+ * "um 20 Prozent".
  */
 const CLOCK_RE =
-    /\d{1,2}:\d{2}|\d\s*(?:uhr|o.?clock|[ap]m)(?![\p{L}])|(?<![\p{L}])(?:в|во)\s+\d{1,2}\s*(?:час\p{L}*|утра|вечера|ночи|дня)(?![\p{L}])|(?<![\p{L}])(?:halb|viertel|dreiviertel|quarter|half past)\s/u;
+    /\d{1,2}:\d{2}|\d\s*(?:uhr|o.?clock|[ap]m)(?![\p{L}])|(?<![\p{L}])(?:в|во)\s+\d{1,2}\s*(?:час\p{L}*|утра|вечера|ночи|дня)(?![\p{L}])|(?<![\p{L}])(?:halb|viertel|dreiviertel|quarter|half past)\s|\d\s+(?:nach|vor)\s+(?:halb\s+)?\d{1,2}(?![\d:])|\d\s+past\s+\d{1,2}(?![\d:])/u;
 /** Percent values, removed before looking for a clock time ("um 20 Prozent" is no time) */
 const PERCENT_RE = /\d+(?:[.,]\d+)?\s*(?:%|prozent|percent|процент\p{L}*)/giu;
 /** Day words for a clock time, the longer first ("übermorgen" before "morgen") */
@@ -953,15 +954,23 @@ const WEEKDAYS: [RegExp, number][] = [
 
 /**
  * Parse a clock time from free text (de/en/ru): "7:30", "7 Uhr", "7 Uhr 30", "halb acht" (7:30),
- * "viertel nach sieben" (7:15), "viertel vor acht"/"dreiviertel acht" (7:45), "half past seven",
+ * "viertel nach sieben" (7:15), "viertel vor acht"/"dreiviertel acht" (7:45), "zwanzig nach sieben" (7:20),
+ * "zehn vor acht" (7:50), "fünf nach halb acht" (7:35), "half past seven", "twenty past seven",
  * "quarter past/to", "в 7 часов", plus am/pm. Returns {hour 0-23, minute 0-59} or null.
  */
 export function parseClockTime(text: string): { hour: number; minute: number } | null {
-    let t = normalize(text);
-    // Substitute hour number words → digits ("halb acht" → "halb 8"), leaving fraction words intact.
+    // Spelled-out numbers → digits first: "fuenfzehn uhr" → "15 uhr", "sechs uhr dreissig" → "6 uhr 30".
+    let t = spelledNumbersToDigits(normalize(text));
+    // Substitute the remaining hour number words → digits ("halb acht" → "halb 8"), leaving fraction words
+    // intact. The articles "ein/eine/einen" only before "uhr" ("ein uhr"), not in "stelle einen wecker".
     t = t
         .split(/\s+/)
-        .map(w => (Object.prototype.hasOwnProperty.call(HOUR_WORDS, w) ? HOUR_WORDS[w] : w))
+        .map((w, i, words) =>
+            Object.prototype.hasOwnProperty.call(HOUR_WORDS, w) &&
+            (!['ein', 'eine', 'einen', 'eins'].includes(w) || words[i + 1]?.replace(/[.,!?;:]+$/u, '') === 'uhr')
+                ? HOUR_WORDS[w]
+                : w,
+        )
         .join(' ');
 
     const pm = /(?<![\p{L}])(pm|nachmittags|abends|вечера)(?![\p{L}])/u.test(t);
@@ -995,6 +1004,34 @@ export function parseClockTime(text: string): { hour: number; minute: number } |
     }
     if ((m = t.match(/quarter\s+to\s+(\d{1,2})/))) {
         return ok(applyMeridiem((+m[1] + 23) % 24), 45);
+    }
+    // "M nach H" → H:M, "M vor H" → (H-1):(60-M), "M nach/vor halb H" → (H-1):(30±M): "zwanzig nach sieben"
+    // is 7:20, not 20:00 ("um 20"). Not before a unit: "5 nach 10 Minuten" is no clock time.
+    if (
+        (m = t.match(
+            /(?<![\d:.,])(\d{1,2})\s+(nach|vor)\s+(halb\s+)?(\d{1,2})(?![\d:.,])(?!\s*(?:minut|stund|sekund|min|sek))/u,
+        ))
+    ) {
+        const minutes = +m[1];
+        const hour = +m[4];
+        if (!m[3] && minutes >= 1 && minutes <= 29) {
+            return m[2] === 'nach'
+                ? ok(applyMeridiem(hour), minutes)
+                : ok(applyMeridiem((hour + 23) % 24), 60 - minutes);
+        }
+        if (m[3] && minutes >= 1 && minutes <= 14) {
+            return ok(applyMeridiem((hour + 23) % 24), m[2] === 'nach' ? 30 + minutes : 30 - minutes);
+        }
+    }
+    // "M past H" → H:M ("twenty past seven"). "M to H" is left out: "set lamp 2 to 5" is no clock time.
+    if (
+        (m = t.match(
+            /(?<![\d:.,])(\d{1,2})\s+(?:minutes?\s+)?past\s+(\d{1,2})(?![\d:.,])(?!\s*(?:minute|hour|second))/u,
+        )) &&
+        +m[1] >= 1 &&
+        +m[1] <= 29
+    ) {
+        return ok(applyMeridiem(+m[2]), +m[1]);
     }
     // "halb H" (German) → (H-1):30 ; "half past H" (English) → H:30
     if ((m = t.match(/half\s+past\s+(\d{1,2})/))) {
@@ -1060,6 +1097,8 @@ export function parseDurationSeconds(text: string, assumeMinutes = false): numbe
     for (const [re, rep] of DURATION_PHRASES) {
         t = t.replace(re, rep);
     }
+    // Spelled-out numbers ("zwanzig minuten" → "20 minuten"), after the phrases so "halbe stunde" stays intact.
+    t = spelledNumbersToDigits(t);
     // Replace standalone number words with digits so "fünf minuten" → "5 minuten".
     t = t
         .split(/\s+/)
@@ -1541,7 +1580,8 @@ export class Nlu {
                 return { delaySec: seconds };
             }
         }
-        const raw = p.raw.replace(PERCENT_RE, ' ');
+        // digits first, so a spelled-out percent ("um zwanzig Prozent") is removed as well
+        const raw = spelledNumbersToDigits(normalize(p.raw)).replace(PERCENT_RE, ' ');
         const clock = parseClockTime(raw);
         if (!clock) {
             return null;
@@ -1712,8 +1752,15 @@ export class Nlu {
             return { action: 'timerSet', durationSec: explicit, label: label(), room, confidence: 0.9 };
         }
 
-        // A bare number: an hour for an alarm ("Wecker auf 8"), otherwise minutes for a timer ("Timer 5").
-        const bare = parseDurationSeconds(norm, true);
+        // A bare number: an hour for an alarm ("Wecker auf 8"), otherwise minutes for a timer ("Timer 5"). An
+        // article is no number: "hast du einen Wecker?" is a query, not 1 o'clock.
+        const bare = parseDurationSeconds(
+            norm
+                .split(/\s+/)
+                .filter(w => !['ein', 'eine', 'einen'].includes(w))
+                .join(' '),
+            true,
+        );
         if (bare) {
             const hour = Math.round(bare / 60);
             if (alarmDomain && hour >= 0 && hour <= 23) {
