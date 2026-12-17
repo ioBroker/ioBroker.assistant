@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "assistant",
-    "version": "1.20.0",
+    "version": "1.21.0",
     "news": {
+      "1.21.0": {
+        "en": "Message `transcribe`: only the text of a recording, without an answer (for Mio of admin)\nCommands to the controls of a satellite are confirmed with ack",
+        "de": "Nachricht `transkribieren`: nur Text der Aufnahme, ohne Antwort (für Mio Admin)\nBefehle an den Satelliten werden mit Ack bestätigt",
+        "ru": "Сообщение «расшифровать»: только текст записи без ответа (для администратора Mio)\nКоманды на управление спутником подтверждаются нажатием кнопки ack",
+        "pt": "Mensagem `transcrever`: só o texto da gravação, sem resposta (para Mio of admin)\nComandos aos controles de um satélite são confirmados com ack",
+        "nl": "Bericht `transcribe`: alleen de tekst van een opname, zonder antwoord (voor Mio admin)\nOpdrachten naar de bedieningselementen van een satelliet worden bevestigd met ack",
+        "fr": "Transcrire le message : uniquement le texte d'un enregistrement, sans réponse (pour Mio ou admin)\nLes commandes d'un satellite sont confirmées par ack",
+        "it": "Messaggio `trascribe`: solo il testo di un brano, senza risposta (per Mio di admin)\nI comandi di un satellite sono confermati con ack",
+        "es": "Mensaje «transcribir»: solo el texto de una grabación, sin respuesta (para Mio of admin)\nLos comandos a los mandos de un satélite se confirman con ack",
+        "pl": "Wiadomość „transkrybuj”: tylko tekst nagrania, bez odpowiedzi (dla Mio of admin)\nPolecenia do elementów sterujących satelity są potwierdzane za pomocą ack",
+        "uk": "Повідомлення `transcribe`: тільки текст запису, без відповіді (для Mio або admin)\nКоманди до елементів управління супутника підтверджуються за допомогою ack",
+        "zh-cn": "消息 “转录”：只有录音的文本，没有答案（适用于管理员的 Mio）\n使用 ack 确认对卫星控制的命令"
+      },
       "1.20.0": {
         "en": "Device names in several languages: a device named \"Stehlampe\" in German and \"Торшер\" in Russian is understood by both names, and the answer uses the language of the request (the language of the wake word, or the language a chat question is written in). \"Translate all names\" on the tab Devices proposes translations, which are checked and saved in a table\nESPHome satellite apps that detect the wake word themselves (e.g. Android Voice Assistant) get a second check of the wake word by the speech recognition: a false trigger (TV) ends silently\nSatellite dialog: a wake word shows as active only after the device confirmed it; a device that takes no wake words from ioBroker gets a hint instead\nESPHome satellites: a request said right after the wake word lost its first syllable under the device's wake sound (\"выключи свет\" became \"включи свет\"); the speech recognition now gets the recording from its start in that case\nWith smart-text2command, device commands go to it at once: before, each command first waited for the device list of the assistant (about 9 s on a Raspberry Pi). The device list is also no longer rebuilt before an answer, only after it",
         "de": "Gerätenamen in mehreren Sprachen: Ein Gerät mit dem Namen „Stehlampe“ auf Deutsch und „Tór“ auf Russisch versteht beide Namen, und die Antwort verwendet die Sprache der Anfrage (die Sprache des Weckworts oder die Sprache einer Chat-Frage). „Alle Namen übersetzen“ im Tab Geräte schlägt Übersetzungen vor, geprüft und tabellarisch\nESPHome-Apps, die das Weckwort selbst erkennen (z. B. Android Voice Assistant), überprüfen das Weckwort erneut: Ein falscher Trigger (TV) endet leise\nSatellitendialog: Ein Weckwort gilt erst als aktiv, wenn das Gerät es bestätigt hat; ein Gerät, das ioBroker nicht empfängt, erhält einen Hinweis\nESPHome-Satelliten: Eine Anfrage wurde gestellt, nachdem das Weckwort seine erste Silbe unter dem Weckton des Geräts verloren hat (aus „вклавет“ wurde „Â“); in diesem Fall nimmt die Spracherkennung die Aufnahme von Anfang an auf.\nMit smart-text2command gehen Gerätebefehle auf einmal: vorher wartete jeder Befehl auf die Geräteliste des Assistenten (ca. 9 s auf einem Raspberry Pi). Die Geräteliste wird auch nicht mehr vor einer Antwort neu erstellt",
@@ -80,19 +93,6 @@
         "pl": "Narzędzia MCP (`@iobroker /mcp-server` 1.10.4): przeszukiwanie repozytorium adaptera i listy aktualizacji adapterów współpracują z js-controller 8, który przechowuje zawartość repozytoriów adapterów jako pliki; zanim nie znaleźli tam adaptera",
         "uk": "Інструменти MCP (`@iobroker /mcp-server` 1.10.4): пошук сховища адаптера та списку оновлень адаптера працюють з js-controller 8, який зберігає вміст сховищ адаптерів у вигляді файлів; до цього вони не знайшли адаптера там",
         "zh-cn": "MCP 工具 (`@iobroker /mcp-server` 1.10.4)：搜索适配器存储库和适配器更新列表适用于 js-controller 8，它将适配器存储库的内容保留为文件；在他们在那里找不到适配器之前"
-      },
-      "1.16.2": {
-        "en": "Tab \"Satellites\": room on the right, so that the floating assistant button of Admin no longer covers the settings button of the last satellite",
-        "de": "Tab „Satelliten“: Raum rechts, sodass die Assistenttaste von Admin nicht mehr die Einstellungstaste des letzten Satelliten verdeckt",
-        "ru": "Вкладка «Спутники»: место справа, чтобы плавающая кнопка помощника администратора больше не закрывала кнопку настроек последнего спутника",
-        "pt": "Aba “Satélites”: sala à direita, para que o botão flutuante do Admin não cubra mais o botão de configurações do último satélite",
-        "nl": "Tab „Satellieten”: kamer aan de rechterkant, zodat de zwevende assistentknop van de Admin niet langer de instellingenknop van de laatste satelliet bedekt",
-        "fr": "Onglet « Satellites » : espace sur la droite, de sorte que l'assistant flottant d'Admin ne couvre plus le bouton des réglages du dernier satellite",
-        "it": "Scheda «Satelliti»: stanza a destra, in modo che il pulsante mobile di Admin non copra più le impostazioni dell'ultimo satellite",
-        "es": "Pestaña «Satélites»: habitación a la derecha, de modo que el botón de asistente flotante del administrador ya no cubre el botón de ajustes del último satélite",
-        "pl": "Zakładka „Satelity”: pokój po prawej stronie, dzięki czemu pływający przycisk asystenta Admin nie obejmuje już przycisku ustawień ostatniego satelity",
-        "uk": "Вкладка «Супутники»: кімната праворуч, так що плаваюча кнопка помічника Адміністратора більше не закриває кнопку налаштувань останнього супутника",
-        "zh-cn": "选项卡 “卫星”：右边的房间，这样 “管理员” 的浮动助手按钮就不再覆盖最后一颗卫星的设置按钮了"
       }
     },
     "titleLang": {
