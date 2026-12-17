@@ -957,11 +957,18 @@ const WEEKDAYS: [RegExp, number][] = [
  * "quarter past/to", "в 7 часов", plus am/pm. Returns {hour 0-23, minute 0-59} or null.
  */
 export function parseClockTime(text: string): { hour: number; minute: number } | null {
-    let t = normalize(text);
-    // Substitute hour number words → digits ("halb acht" → "halb 8"), leaving fraction words intact.
+    // Spelled-out numbers → digits first: "fuenfzehn uhr" → "15 uhr", "sechs uhr dreissig" → "6 uhr 30".
+    let t = spelledNumbersToDigits(normalize(text));
+    // Substitute the remaining hour number words → digits ("halb acht" → "halb 8"), leaving fraction words
+    // intact. The articles "ein/eine/einen" only before "uhr" ("ein uhr"), not in "stelle einen wecker".
     t = t
         .split(/\s+/)
-        .map(w => (Object.prototype.hasOwnProperty.call(HOUR_WORDS, w) ? HOUR_WORDS[w] : w))
+        .map((w, i, words) =>
+            Object.prototype.hasOwnProperty.call(HOUR_WORDS, w) &&
+            (!['ein', 'eine', 'einen', 'eins'].includes(w) || words[i + 1]?.replace(/[.,!?;:]+$/u, '') === 'uhr')
+                ? HOUR_WORDS[w]
+                : w,
+        )
         .join(' ');
 
     const pm = /(?<![\p{L}])(pm|nachmittags|abends|вечера)(?![\p{L}])/u.test(t);
@@ -1060,6 +1067,8 @@ export function parseDurationSeconds(text: string, assumeMinutes = false): numbe
     for (const [re, rep] of DURATION_PHRASES) {
         t = t.replace(re, rep);
     }
+    // Spelled-out numbers ("zwanzig minuten" → "20 minuten"), after the phrases so "halbe stunde" stays intact.
+    t = spelledNumbersToDigits(t);
     // Replace standalone number words with digits so "fünf minuten" → "5 minuten".
     t = t
         .split(/\s+/)
@@ -1541,7 +1550,8 @@ export class Nlu {
                 return { delaySec: seconds };
             }
         }
-        const raw = p.raw.replace(PERCENT_RE, ' ');
+        // digits first, so a spelled-out percent ("um zwanzig Prozent") is removed as well
+        const raw = spelledNumbersToDigits(normalize(p.raw)).replace(PERCENT_RE, ' ');
         const clock = parseClockTime(raw);
         if (!clock) {
             return null;
@@ -1712,8 +1722,15 @@ export class Nlu {
             return { action: 'timerSet', durationSec: explicit, label: label(), room, confidence: 0.9 };
         }
 
-        // A bare number: an hour for an alarm ("Wecker auf 8"), otherwise minutes for a timer ("Timer 5").
-        const bare = parseDurationSeconds(norm, true);
+        // A bare number: an hour for an alarm ("Wecker auf 8"), otherwise minutes for a timer ("Timer 5"). An
+        // article is no number: "hast du einen Wecker?" is a query, not 1 o'clock.
+        const bare = parseDurationSeconds(
+            norm
+                .split(/\s+/)
+                .filter(w => !['ein', 'eine', 'einen'].includes(w))
+                .join(' '),
+            true,
+        );
         if (bare) {
             const hour = Math.round(bare / 60);
             if (alarmDomain && hour >= 0 && hour <= 23) {

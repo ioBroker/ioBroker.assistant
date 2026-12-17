@@ -81,6 +81,42 @@ test('NLU: alarm plurals and German compounds still match', () => {
     assert.equal(nlu.parse('Eierwecker').action, 'alarmQuery');
 });
 
+test('parseClockTime: spelled-out numbers (#68)', () => {
+    assert.deepEqual(parseClockTime('fünfzehn Uhr'), { hour: 15, minute: 0 });
+    assert.deepEqual(parseClockTime('sechs Uhr dreißig'), { hour: 6, minute: 30 });
+    assert.deepEqual(parseClockTime('ein Uhr'), { hour: 1, minute: 0 });
+    assert.deepEqual(parseClockTime('15 Uhr'), { hour: 15, minute: 0 });
+    assert.deepEqual(parseClockTime('6 Uhr 30'), { hour: 6, minute: 30 });
+    assert.equal(parseClockTime('stelle einen Wecker'), null);
+});
+
+test('NLU: spelled-out numbers in alarms and timers (#68)', () => {
+    const expectAlarm = (text, hour, minute) => {
+        const r = nlu.parse(text);
+        assert.equal(r.action, 'alarmSet', text);
+        assert.equal(r.hour, hour, text);
+        assert.equal(r.minute, minute, text);
+    };
+    const expectTimer = (text, durationSec) => {
+        const r = nlu.parse(text);
+        assert.equal(r.action, 'timerSet', text);
+        assert.equal(r.durationSec, durationSec, text);
+    };
+    expectAlarm('Stelle einen Wecker auf 15 Uhr', 15, 0);
+    expectAlarm('Stelle einen Wecker auf fünfzehn Uhr', 15, 0);
+    expectAlarm('Weck mich um fünfzehn Uhr', 15, 0);
+    expectAlarm('Weck mich um sechs Uhr dreißig', 6, 30);
+    expectAlarm('Weck mich um 6 Uhr 30', 6, 30);
+    expectAlarm('Weck mich um ein Uhr', 1, 0);
+    expectAlarm('Weck mich um halb acht', 7, 30);
+    expectAlarm('Weck mich um viertel nach sieben', 7, 15);
+    assert.equal(nlu.parse('Hast du einen Wecker?').action, 'alarmQuery');
+    expectTimer('Timer zwanzig Minuten', 1200);
+    expectTimer('Timer fünf Minuten', 300);
+    expectTimer('Weck mich in einer Stunde', 3600);
+    expectTimer('Timer eine halbe Stunde', 1800);
+});
+
 test('NLU: "weck mich in 5 Minuten" is a timer, not an alarm', () => {
     const r = nlu.parse('weck mich in 5 Minuten');
     assert.equal(r.action, 'timerSet');
