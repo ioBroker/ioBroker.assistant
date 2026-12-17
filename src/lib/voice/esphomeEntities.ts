@@ -680,6 +680,54 @@ export function isEntityStateMessage(name: string): boolean {
 }
 
 /**
+ * What a write to a control state (`controls.<objectId>` or a leaf `controls.<objectId>.<leaf>`) does.
+ *
+ * - `send`: the value for {@link EntityRegistry.command}; absent when nothing goes to the device.
+ * - `ack: 'written'`: the device reports nothing back for it (a command, a button), so the state is confirmed with
+ *   the value as written once it was sent — or right away when nothing had to be sent (a released button).
+ * - `ack: 'reported'`: the device reports the value it took, and that report confirms the state.
+ * - `ack: 'none'`: a read-only leaf, nothing to do.
+ *
+ * `url` and `transcode` of a media player are no entity writes and are handled by the caller.
+ */
+export interface ControlWrite {
+    send?: unknown;
+    ack: 'written' | 'reported' | 'none';
+}
+
+/**
+ * How a write to a control is carried out and confirmed, see {@link ControlWrite}.
+ *
+ * @param kind the kind of the entity, undefined when the satellite is not connected
+ * @param leaf the leaf of a compound entity (`volume`, `install`, `on` …), '' for a plain one
+ * @param value the value written
+ */
+export function controlWrite(kind: EntityKind | undefined, leaf: string, value: unknown): ControlWrite {
+    switch (leaf) {
+        case '':
+            if (kind === 'button') {
+                return value ? { send: true, ack: 'written' } : { ack: 'written' };
+            }
+            return { send: value, ack: 'reported' };
+        case 'on':
+        case 'brightness':
+        case 'color':
+        case 'effect':
+            return { send: { [leaf]: value }, ack: 'reported' }; // a light
+        case 'install':
+        case 'check':
+            // UpdateCommandRequest: install = UPDATE, check = CHECK; the device reports versions and progress, not this
+            return value ? { send: leaf, ack: 'written' } : { ack: 'written' };
+        case 'volume':
+            return { send: value, ack: 'reported' }; // comes back in the state of the media player
+        case 'command':
+            return { send: value, ack: 'written' }; // play, stop …: the player reports its state, not the command
+        default:
+            return { ack: 'none' }; // read-only leaf of a compound entity
+    }
+}
+
+/**
  * The entities of one device. Announcements arrive once after `ListEntitiesRequest`; state messages
  * arrive continuously and are matched back by `key`.
  */

@@ -184,6 +184,7 @@ import {
 import {
     MEDIA_COMMANDS,
     NO_EFFECT,
+    controlWrite,
     type EsphomeEntity,
     type LightValue,
     type MediaPlayerValue,
@@ -307,6 +308,12 @@ const ESPHOME_FOLLOW_EVERY_MS = 5 * 60_000;
  * handling the switch, so the answer tells whether that worked.
  */
 const WAKE_WORD_ANSWER_MS = 20_000;
+/**
+ * A control that the device reports back (a switch, a number, a light …) and that did not report within this time
+ * after a write is confirmed with the value it reported last: ESPHome reports nothing for a switch set to the value it
+ * already has, and a device may ignore a value — the state must not stay unconfirmed then.
+ */
+const CONTROL_REPORT_MS = 3_000;
 
 /**
  * Why a request skips the local tiers: it names a script, it answers a question about one, or pictures came with it
@@ -733,6 +740,8 @@ class Assistant extends Adapter {
     private mirroredTimers = new Map<string, TimerInfo>();
     /** Per satellite: resolves once its control objects exist, so state writes can wait for them. */
     private readonly satControlsReady = new Map<string, Promise<void>>();
+    /** Per control (`<satId>.<objectId>`) written but not reported back yet: confirms it after CONTROL_REPORT_MS. */
+    private readonly controlReports = new Map<string, ioBroker.Timeout | undefined>();
     /** Per media player (`<satId>.<objectId>`): the newest URL write, so a slow look at an older one cannot win. */
     private readonly mediaPlays = new Map<string, number>();
     /** Per media player: the path of its live stream through ffmpeg on the media server, while there is one. */
@@ -2674,6 +2683,12 @@ class Assistant extends Adapter {
      */
     private async updateSatelliteControl(device: string, room: string, entity: EsphomeEntity): Promise<void> {
         const satId = this.satelliteStateId(device, room);
+        // The report confirms a write that waits for it (see awaitControlReport)
+        const key = `${satId}.${entity.objectId}`;
+        if (this.controlReports.has(key)) {
+            this.clearTimeout(this.controlReports.get(key));
+            this.controlReports.delete(key);
+        }
         const ready = this.satControlsReady.get(satId);
         if (!ready) {
             return;
@@ -2742,53 +2757,75 @@ class Assistant extends Adapter {
     }
 
     /**
-     * Apply a write to any `satellites.<id>.controls.*` state. Like the wake words, nothing is acked
-     * here: the device reports the value it actually took and {@link updateSatelliteControl} writes
-     * that, so a clamped or rejected write never leaves ioBroker showing a value the device ignored.
+     * Apply a write to any `satellites.<id>.controls.*` state (see {@link controlWrite}). A setting the device reports
+     * back is not acked here: the device reports the value it actually took and {@link updateSatelliteControl} writes
+     * that, so a clamped or rejected value never stays in ioBroker as if the device had taken it; without a report the
+     * last reported value confirms it (see {@link awaitControlReport}). A command and a button report nothing and are
+     * confirmed with the value as written once the device was told. Not confirmed when the device was not reached.
      */
     private setSatelliteControl(satId: string, path: string, value: ioBroker.StateValue): void {
         const device = this.satDeviceById.get(satId) || satId;
+        const stateId = `satellites.${satId}.controls.${path}`;
         if (!this.esphome) {
             this.log.warn(`Cannot write ${path} on ${device}: ESPHome satellites are not enabled.`);
             return;
         }
         // Compound entities address a leaf: `<objectId>.volume`, `<objectId>.install`, …
-        const [objectId, leaf] = path.split('.');
-        let payload: unknown = value;
-        if (!leaf && this.esphome.entities(device).some(e => e.objectId === objectId && e.kind === 'button')) {
-            if (!value) {
-                return; // button released
-            }
-            // The device reports nothing back for a button: acked once it was told
-            if (this.esphome.setEntity(device, objectId, true)) {
-                this.setStateAsync(`satellites.${satId}.controls.${path}`, { val: true, ack: true }).catch(() => {});
-            }
-            return;
-        }
-        if (leaf === 'on' || leaf === 'brightness' || leaf === 'color' || leaf === 'effect') {
-            payload = { [leaf]: value }; // a light
-        } else if (leaf === 'install' || leaf === 'check') {
-            if (!value) {
-                return; // button released
-            }
-            payload = leaf; // UpdateCommandRequest: install = UPDATE, check = CHECK
-        } else if (leaf === 'volume' || leaf === 'command') {
-            payload = value;
-        } else if (leaf === 'url') {
+        const [objectId, leaf = ''] = path.split('.');
+        if (leaf === 'url') {
             this.playMediaUrl(satId, device, objectId, value).catch(e =>
                 this.log.warn(`Playing ${String(value)} on ${device} failed: ${(e as Error).message}`),
             );
             return;
-        } else if (leaf === 'transcode') {
+        }
+        if (leaf === 'transcode') {
             // A setting of ours, nothing for the device: taken as written
-            this.setStateAsync(`satellites.${satId}.controls.${path}`, { val: !!value, ack: true }).catch(() => {});
+            this.setStateAsync(stateId, { val: !!value, ack: true }).catch(() => {});
             return;
-        } else if (leaf) {
-            return; // read-only leaf of a compound entity
         }
-        if (!this.esphome.setEntity(device, objectId, payload)) {
-            this.log.warn(`Writing ${objectId} on ${device} was rejected — see the warning above.`);
+        const entities = this.esphome.entities(device);
+        const write = controlWrite(entities.find(e => e.objectId === objectId)?.kind, leaf, value);
+        if (write.ack === 'none') {
+            return;
         }
+        if (write.send !== undefined && !this.esphome.setEntity(device, objectId, write.send)) {
+            this.log.warn(
+                entities.length
+                    ? `Writing ${path} on ${device} was rejected — see the warning above.`
+                    : `Cannot write ${path} on ${device}: the satellite is not connected.`,
+            );
+            return;
+        }
+        if (write.ack === 'written') {
+            this.setStateAsync(stateId, { val: value, ack: true }).catch(() => {});
+        } else {
+            this.awaitControlReport(satId, device, objectId);
+        }
+    }
+
+    /**
+     * After a write to a control the device reports back: confirm it with the value the device reported last, unless
+     * a report comes within {@link CONTROL_REPORT_MS} (it clears this in {@link updateSatelliteControl}). ESPHome
+     * reports nothing for a switch set to the value it already has; without this the write would stay unconfirmed.
+     */
+    private awaitControlReport(satId: string, device: string, objectId: string): void {
+        const key = `${satId}.${objectId}`;
+        this.clearTimeout(this.controlReports.get(key));
+        this.controlReports.set(
+            key,
+            this.setTimeout(() => {
+                this.controlReports.delete(key);
+                const entity = this.esphome?.entities(device).find(e => e.objectId === objectId);
+                if (entity?.value === undefined) {
+                    this.log.debug(`Satellite ${device}: no value of ${objectId} known — the write stays unconfirmed`);
+                    return;
+                }
+                this.log.debug(`Satellite ${device}: ${objectId} did not report back — confirmed with its last value`);
+                this.writeSatelliteControl(satId, entity).catch(e =>
+                    this.log.debug(`satellite control update failed: ${(e as Error).message}`),
+                );
+            }, CONTROL_REPORT_MS),
+        );
     }
 
     /**
@@ -3660,6 +3697,10 @@ class Assistant extends Adapter {
         }
         const timerCancel = id.match(/\.timers\.items\.([^.]+)\.cancel$/);
         if (timerCancel) {
+            // Back to false at once, like the other buttons; a cancelled timer takes its objects along
+            if (this.timerObjIds.has(timerCancel[1])) {
+                await this.setStateAsync(`timers.items.${timerCancel[1]}.cancel`, { val: false, ack: true });
+            }
             if (state.val && this.timers?.cancel(timerCancel[1])) {
                 this.log.info(`Timer ${timerCancel[1]} cancelled via its cancel button.`);
             }
@@ -3677,6 +3718,9 @@ class Assistant extends Adapter {
         }
         const alarmDelete = id.match(/\.alarms\.items\.([^.]+)\.delete$/);
         if (alarmDelete) {
+            if (this.alarmObjIds.has(alarmDelete[1])) {
+                await this.setStateAsync(`alarms.items.${alarmDelete[1]}.delete`, { val: false, ack: true });
+            }
             if (state.val && this.alarms?.cancel(alarmDelete[1])) {
                 this.log.info(`Alarm ${alarmDelete[1]} deleted via its delete button.`);
             }
@@ -3774,6 +3818,9 @@ class Assistant extends Adapter {
         }
         const memDelete = id.match(/\.memory\.items\.([^.]+)\.delete$/);
         if (memDelete) {
+            if (this.memoryObjIds.has(memDelete[1])) {
+                await this.setStateAsync(`memory.items.${memDelete[1]}.delete`, { val: false, ack: true });
+            }
             if (state.val && this.memory?.forgetById(memDelete[1])) {
                 this.log.info(`Forgot fact ${memDelete[1]} via its button.`);
             }
@@ -3792,6 +3839,8 @@ class Assistant extends Adapter {
             return;
         }
 
+        // Taken: confirmed as written, as the other ways of asking write it (an empty one is nothing to answer)
+        await this.setStateAsync('text.request', { val: state.val, ack: true });
         const question = String(state.val ?? '').trim();
         if (!question) {
             return;

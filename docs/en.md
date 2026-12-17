@@ -898,7 +898,10 @@ sendTo('assistant.0', 'setControl', { device: 'echo-dot', control: 'led_ring', v
 ```
 
 Writes are not acknowledged optimistically: the device reports back what it actually took, and that is
-what the state shows. A number outside the device's range is clamped to it rather than rejected, and a
+what the state shows; if it reports nothing within 3 s (ESPHome reports nothing for a switch set to the value it
+already has), its last reported value is written back acknowledged. A media player's `command`, `install` and `check`
+of a firmware update and a button report nothing: they are acknowledged with the value as written once the device
+was told. A write that does not reach the device (satellite offline) stays unacknowledged. A number outside the device's range is clamped to it rather than rejected, and a
 value a `select` does not offer is refused with a warning naming the valid options. A `text` entity
 becomes a writable string; a value longer than the device allows (it counts bytes of UTF-8, so "ü" counts
 twice) or not matching its pattern is refused the same way. A text in password mode is not mirrored at

@@ -2615,6 +2615,30 @@ test('a button is pressed by true and never by false', async t => {
     );
 });
 
+test('a write to a control is confirmed: commands and buttons as written, settings by the device report', () => {
+    const { controlWrite } = require('../../build/lib/voice/esphomeEntities.js');
+    // the device reports nothing for these: confirmed with the value as written once it was sent
+    assert.deepEqual(controlWrite('mediaPlayer', 'command', 'stop'), { send: 'stop', ack: 'written' });
+    assert.deepEqual(controlWrite('update', 'install', true), { send: 'install', ack: 'written' });
+    assert.deepEqual(controlWrite('update', 'check', true), { send: 'check', ack: 'written' });
+    assert.deepEqual(controlWrite('button', '', true), { send: true, ack: 'written' });
+    // a released button sends nothing, and is confirmed all the same
+    assert.deepEqual(controlWrite('update', 'install', false), { ack: 'written' });
+    assert.deepEqual(controlWrite('button', '', false), { ack: 'written' });
+    // the device reports the value it took
+    assert.deepEqual(controlWrite('switch', '', true), { send: true, ack: 'reported' });
+    assert.deepEqual(controlWrite('number', '', 2400), { send: 2400, ack: 'reported' });
+    assert.deepEqual(controlWrite('select', '', 'High'), { send: 'High', ack: 'reported' });
+    assert.deepEqual(controlWrite('mediaPlayer', 'volume', 0.4), { send: 0.4, ack: 'reported' });
+    assert.deepEqual(controlWrite('light', 'brightness', 30), { send: { brightness: 30 }, ack: 'reported' });
+    assert.deepEqual(controlWrite('light', 'on', false), { send: { on: false }, ack: 'reported' });
+    // not connected: the kind is unknown, the value goes to the device (which fails) as before
+    assert.deepEqual(controlWrite(undefined, '', false), { send: false, ack: 'reported' });
+    // read-only leaves of a compound entity
+    assert.deepEqual(controlWrite('mediaPlayer', 'state', 'idle'), { ack: 'none' });
+    assert.deepEqual(controlWrite('update', 'progress', 50), { ack: 'none' });
+});
+
 test('colours are read as #rrggbb or #rgb', () => {
     const { parseColor } = require('../../build/lib/voice/esphomeEntities.js');
     assert.deepEqual(parseColor('#ff8000'), [255, 128, 0]);

@@ -926,7 +926,11 @@ sendTo('assistant.0', 'setControl', { device: 'echo-dot', control: 'led_ring', v
 ```
 
 Schreibvorgänge werden **nicht** optimistisch bestätigt: das Gerät meldet zurück, was es tatsächlich
-übernommen hat, und genau das steht im State. Eine Zahl außerhalb des Geräte-Bereichs wird darauf
+übernommen hat, und genau das steht im State; meldet es binnen 3 s nichts (ESPHome meldet nichts für einen
+Schalter, der schon auf dem Wert steht), wird sein zuletzt gemeldeter Wert bestätigt zurückgeschrieben. `command`
+eines Media-Players, `install` und `check` eines Firmware-Updates und Knöpfe meldet das Gerät nicht: sie werden mit
+dem geschriebenen Wert bestätigt, sobald das Gerät sie bekommen hat. Ein Schreibvorgang, der das Gerät nicht
+erreicht (Satellit offline), bleibt unbestätigt. Eine Zahl außerhalb des Geräte-Bereichs wird darauf
 geklemmt statt verworfen; ein Wert, den ein `select` nicht kennt, wird mit einer Warnung samt gültiger
 Optionen abgelehnt. Eine `text`-Entity wird ein schreibbarer String; ein Wert, der länger ist als das
 Gerät erlaubt (es zählt Bytes in UTF-8, „ü“ zählt also doppelt) oder nicht zu seinem Muster passt, wird
