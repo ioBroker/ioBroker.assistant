@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "assistant",
-    "version": "1.21.0",
+    "version": "1.21.1",
     "news": {
+      "1.21.1": {
+        "en": "Alarms/timers: spelled-out numbers like \"fünfzehn Uhr\" or \"zwanzig Minuten\" are recognized, \"einen\" is no longer read as 1 o'clock (#68)\nClock times like \"zwanzig nach sieben\", \"zehn vor acht\" or \"twenty past seven\" are understood (were 20:00 and 10:00)",
+        "de": "Alarme/Timer: Zahlen wie „15 Uhr“ oder „20 Minuten“ werden erkannt, „einen“ wird nicht mehr als 1 Uhr gelesen (#68)\nUhrzeiten wie „zwanzig nach sieben“, „zehn vor acht“ oder „20 nach 7“ werden verstanden (waren 20:00 und 10:00)",
+        "ru": "Будильники/таймеры: прописанные цифры, такие как «fünfzehn Uhr» или «zwanzig Minuten», распознаются, «einen» больше не считается как 1 час (#68)\nПод часами понимаются такие часы, как «zwanzig nach sieben», «zehn vor acht» или «двадцать семь» (в 20:00 и 10:00)",
+        "pt": "Alarmes: números como “fünfzehn Uhr” ou “zwanzig Minuten” são reconhecidos, “einen” não é mais lido como 1 hora (#68)\nHorários como “zwanzig nach sieben”, “zehn vor acht” ou “vinte e sete” são entendidos (eram 20h e 10h)",
+        "nl": "Alarms/timers: gespelde getallen zoals „fünfzehn Uhr” of „zwanzig Minuten” worden herkend, „einen” wordt niet langer gelezen als 1 uur (#68)\nKloktijden zoals „zwanzig nach sieben”, „zehn vor acht” of „twintig over zeven” worden begrepen (waren 20:00 en 10:00)",
+        "fr": "Alarmes/minuteries : les chiffres épelés tels que « fünfzehn Uhr » ou « zwanzig Minuten » sont reconnus, « einen » ne se lit plus à 1 heure (#68)\nLes heures comme « zwanzig nach sieben », « zehn vor acht » ou « sept heures et vingt et demie » sont comprises (entre 20 h et 10 h)",
+        "it": "Allarmi e timer: i numeri scritti come «fünfzehn Uhr» o «zwanzig Minuten» sono riconosciuti, «einen» non è più l'una (#68)\nSi intendono orari come «zwanzig nach sieben», «zehn vor acht» o «sette e venticinque» (erano 20:00 e 10:00)",
+        "es": "Alarmas/temporizadores: se reconocen números deletreados como «fünfzehn Uhr» o «zwanzig Minuten», «einen» ya no se lee como la 1 en punto (#68)\nSe entienden horarios como «zwanzig nach sieben», «zehn vor acht» o «siete y veinte y veinte» (eran 20:00 y 10:00)",
+        "pl": "Alarmy/timery: rozpoznawane są liczby, takie jak „fünfzehn Uhr” lub „zwanzig Minuten”, „einen” nie jest już odczytywane jako godzina 1 (#68)\nRozumie się czasy zegara takie jak „zwanzig nach sieben”, „zehn vor acht” lub „dwadzieścia po siedmiu” (były 20:00 i 10:00)",
+        "uk": "Сигналізації/таймери: виведені цифри типу «fünfzehn Uhr» або «zwanzig Minuten» розпізнаються, «einen» більше не читається як 1 година (#68)\nПід час годинника, як-от «zwanzig nach sieben», «zehn vor acht» або «двадцять минуло сім» розуміються (було 20:00 та 10:00)",
+        "zh-cn": "警报/计时器：像 “fünfzehn Uhr” 或 “zwanzig Minuten” 这样的拼写数字可以识别，“einen” 不再读作 1 点钟 (#68)\n可以理解 “zwanzig nach sieben”、“zehn vor acht” 或 “七点二十分” 之类的时钟时间（分别为 20:00 和 10:00）"
+      },
       "1.21.0": {
         "en": "Message `transcribe`: only the text of a recording, without an answer (for Mio of admin)\nCommands to the controls of a satellite are confirmed with ack",
         "de": "Nachricht `transkribieren`: nur Text der Aufnahme, ohne Antwort (für Mio Admin)\nBefehle an den Satelliten werden mit Ack bestätigt",
@@ -80,19 +93,6 @@
         "pl": "Satelity ESPhome z zaszyfrowanym interfejsem API (Noise, `api: szyfrowanie: klucz: `, np. TECHO5 na Echo Dot 2) mogą łączyć się: nowa kolumna „Klucz szyfrowania” w tabeli urządzeń ESPhome (#54)\nPiper: głosy pochodzą z tagu „v1.0.0” głosów rhasspy/piper-voice. Na „głównym” niemiecki „thorsten” i cztery inne domyślne głosy są teraz w formacie Piper 1.5, a dołączony Piper rozbił się na nich („Fonemy muszą być jednym punktem kodowym”); taki zapisany głos zostaje zastąpiony przy następnym starcie (#55)\nSatelity ESPhome można znaleźć w sieci: przycisk wyszukiwania pod tabelą urządzeń ESPhome wyświetla listę urządzeń (MDN), mówi, które z nich są satelitami głosowymi i dodaje je do tabeli. Satelita, który pozostaje w trybie offline, jest wyszukiwany przez komputer MAC, a jego wiersz podąża za nim do nowego adresu (domyślnie włączony „Śledź zmiany adresu”)",
         "uk": "Супутники ESPHome із зашифрованим API (Noise, `api: шифрування: ключ: `, наприклад TECHO5 на Echo Dot 2) можуть підключатися: новий стовпець «Ключ шифрування» у таблиці пристроїв ESPHome (#54)\nПайпер: голоси походять від тегу `v1.0.0` rhasspy/piper-votes. На `main` німецькій мові `thorsten` та чотири інші голоси за замовчуванням тепер у форматі Piper 1.5, і пакет Piper розбився на них («Фонеми повинні бути однією кодовою точкою»); такий збережений голос замінюється при наступному запуску (#55)\nСупутники ESPHome можна знайти в мережі: кнопка пошуку під таблицею пристроїв ESPHome перераховує пристрої (mDNS), говорить, які з них є голосовими супутниками, і додає їх до таблиці. Супутник, який залишається в автономному режимі, шукає його MAC, а його рядок слідує за ним за новою адресою («Слідкувати за змінами адреси», увімкнено за замовчуванням)",
         "zh-cn": "带有加密 API（噪音，`api：加密：密钥：`，例如 Echo Dot 2 上的 TECHO5）的 ESPhome 卫星可以连接：espHome 设备表中新列 “加密密钥” (#54)\n吹笛者：这些声音来自 rhasspy/piper-voices 的 “v1.0.0” 标签。在 “main” 中，德语 “thorsten” 和其他四种默认语音现在采用 Piper 1.5 的格式，捆绑的 Piper 在它们上面崩溃了（“音素必须是一个代码点”）；这样存储的语音会在下次启动时被替换 (#55)\n可以在网络中找到 espHome 卫星：ESPhome 设备表下方的搜索按钮列出了设备 (mDN)，说出哪些是语音卫星，并将它们添加到表格中。一颗处于离线状态的卫星由其 MAC 查找，其所在行会跟随其到达新地址（“关注地址更改”，默认情况下处于开启状态）"
-      },
-      "1.16.3": {
-        "en": "MCP tools (`@iobroker/mcp-server` 1.10.4): searching the adapter repository and the list of adapter updates work with js-controller 8, which keeps the content of the adapter repositories as files; before they found no adapter there",
-        "de": "MCP-Tools (`@iobroker /mcp-server` 1.10.4): Das Durchsuchen des Adapter-Repositorys und die Liste der Adapter-Updates funktionieren mit JS-Controller 8, das den Inhalt der Adapter-Repositorys als Dateien speichert; bevor sie dort keinen Adapter fanden",
-        "ru": "Инструменты MCP (`@iobroker /mcp-server` 1.10.4): поиск в репозитории адаптеров и списке обновлений адаптера работает с js-controller 8, который сохраняет содержимое репозиториев адаптеров в виде файлов; до этого адаптера там не было обнаружено",
-        "pt": "Ferramentas MCP (`@iobroker /mcp-server` 1.10.4): pesquisar no repositório do adaptador e na lista de atualizações funciona com o js-controller 8, que mantém o conteúdo do adaptador como arquivos; antes não encontravam nenhum adaptador lá",
-        "nl": "MCP-tools (`@iobroker /mcp-server` 1.10.4): het doorzoeken van de adapterrepository en de lijst met adapterupdates werkt met js-controller 8, waarbij de inhoud van de adapterrepositories als bestanden wordt bewaard; voordat ze daar geen adapter vonden",
-        "fr": "Outils MCP (`@iobroker /mcp-server` 1.10.4) : les recherches dans le dépôt des adaptateurs et dans la liste des mises à jour fonctionnent avec js-controller 8, qui conserve le contenu des référentiels sous forme de fichiers ; avant qu'ils n'y trouvent aucun adaptateur",
-        "it": "Strumenti MCP (`@iobroker /mcp-server` 1.10.4): la ricerca nell'Adapter Repository e l'elenco degli aggiornamenti funzionano con js-controller 8, che mantiene il contenuto degli Adapter come file; prima non vi trovavano",
-        "es": "MCP tools (`@iobroker /mcp-server` 1.10.4): buscar en el repositorio de adaptadores y la lista de actualizaciones de adaptadores funciona con js-controller 8, que guarda el contenido de los repositorios de adaptadores como archivos; antes no encontraban ningún adaptador allí",
-        "pl": "Narzędzia MCP (`@iobroker /mcp-server` 1.10.4): przeszukiwanie repozytorium adaptera i listy aktualizacji adapterów współpracują z js-controller 8, który przechowuje zawartość repozytoriów adapterów jako pliki; zanim nie znaleźli tam adaptera",
-        "uk": "Інструменти MCP (`@iobroker /mcp-server` 1.10.4): пошук сховища адаптера та списку оновлень адаптера працюють з js-controller 8, який зберігає вміст сховищ адаптерів у вигляді файлів; до цього вони не знайшли адаптера там",
-        "zh-cn": "MCP 工具 (`@iobroker /mcp-server` 1.10.4)：搜索适配器存储库和适配器更新列表适用于 js-controller 8，它将适配器存储库的内容保留为文件；在他们在那里找不到适配器之前"
       }
     },
     "titleLang": {
