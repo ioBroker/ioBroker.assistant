@@ -1156,6 +1156,24 @@ export function mentionsScript(text: string): boolean {
     return SCRIPT_RE.test(normalize(text));
 }
 
+/**
+ * More words than a command has, spoken or typed: "Schalte das Licht im Wohnzimmer und in der Küche an und stelle
+ * das Rollo im Schlafzimmer auf 30 Prozent" has 20.
+ */
+export const MAX_COMMAND_WORDS = 40;
+
+/**
+ * The number of words when a text is too long to be a command (more than {@link MAX_COMMAND_WORDS}), else 0. A prompt
+ * of another adapter or a long letter is no command: the rules found "Seite 21_Alarm" and "Seite 02_Erdgeschoss" in
+ * the system summary of the admin's Mio and set an alarm for 2 o'clock.
+ *
+ * @param text the request
+ */
+export function longTextWords(text: string): number {
+    const words = text.split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word)).length;
+    return words > MAX_COMMAND_WORDS ? words : 0;
+}
+
 /** "Dialogmodus", "dialog mode", "режим диалога" and their variants (on normalized text). */
 const DIALOG_MODE_RE =
     /(?<![\p{L}])(?:dialog\p{L}*[\s-]*modus|gespraechs[\s-]*modus|unterhaltungs[\s-]*modus|dialog(?:ue)?[\s-]*mode|conversation[\s-]*mode|режим\p{L}*\s+(?:диалог|разговор)\p{L}*|диалогов\p{L}*\s+режим\p{L}*)(?![\p{L}])/iu;

@@ -24,6 +24,7 @@ import {
     isStopCommand,
     dialogCommand,
     mentionsScript,
+    longTextWords,
     type NluDevice,
     type NluIntent,
 } from './lib/nlu';
@@ -364,6 +365,12 @@ interface AskMessage {
     language?: string;
     /** The caller reads the answer aloud (dialog mode of the admin chat): the model is asked for a short spoken answer. */
     spoken?: boolean;
+    /**
+     * `chat`: a free question, like a wake word for free questions only — no routines, no commands of the house, the
+     * cloud model without the device list and its tools, in a conversation of its own (`<source>-chat`). The summary
+     * of the admin's Mio sends it. Default `home`.
+     */
+    purpose?: 'home' | 'chat';
     /** Pictures for the cloud model: `[{ data: base64, mimeType }]`, at most 4 (see lib/media). */
     images?: unknown;
     /**
@@ -4895,7 +4902,12 @@ class Assistant extends Adapter {
             const spoken = typeof message !== 'string' && message?.spoken === true;
             const asker = typeof message === 'string' ? undefined : (message as { chatId?: unknown; user?: unknown });
             const recipient = asker?.chatId ?? asker?.user;
-            const answer = await this.answer(question, source, heard ?? {}, attachments, spoken, {
+            // `purpose: 'chat'`: a free question, nothing of the house (the summary of the admin's Mio)
+            const origin: JournalOrigin = {
+                ...heard,
+                ...(typeof message !== 'string' && message?.purpose === 'chat' ? { purpose: 'chat' as const } : {}),
+            };
+            const answer = await this.answer(question, source, origin, attachments, spoken, {
                 caller,
                 recipient: typeof recipient === 'string' || typeof recipient === 'number' ? String(recipient) : '',
             });
@@ -5097,7 +5109,7 @@ class Assistant extends Adapter {
                           if (freeTalk) {
                               this.journal?.step({
                                   stage: 'request',
-                                  title: `Wake word for free questions${origin.wakeWord ? ` ("${origin.wakeWord}")` : ''}: no commands of the house, a conversation of its own`,
+                                  title: `${origin.transport ? 'Wake word for free questions' : "A free question (purpose 'chat')"}${origin.wakeWord ? ` ("${origin.wakeWord}")` : ''}: no commands of the house, a conversation of its own`,
                               });
                           }
                           return this.answerTracked(question, source);
@@ -5835,9 +5847,22 @@ class Assistant extends Adapter {
             this.log.info(`Free question (source='${source}'): routines and commands of the house skipped.`);
             this.journal?.step({
                 stage: 'nlu',
-                title: 'Routines and commands of the house skipped: wake word for free questions',
+                title: 'Routines and commands of the house skipped: a free question',
                 data: { reason: 'freeTalk' },
             });
+        } else if (longTextWords(question)) {
+            // A prompt of another adapter or a long letter is no command: the rules found "Seite 21_Alarm" in the
+            // system summary of the admin's Mio and set an alarm for 2 o'clock
+            const words = longTextWords(question);
+            this.log.info(
+                `Long text (source='${source}', ${words} words): routines and commands of the house skipped.`,
+            );
+            this.journal?.step({
+                stage: 'nlu',
+                title: `Routines and commands of the house skipped: ${words} words are no command`,
+                data: { reason: 'long', words },
+            });
+            this.smartT2c?.forget(source);
         } else {
             // smart-text2command asked this source back ("Which room?"): the utterance is the answer — before the
             // routines and the rules, which would read "the kitchen" or "50 percent" as a request of its own

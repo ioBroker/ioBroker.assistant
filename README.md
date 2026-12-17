@@ -237,6 +237,10 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (@GermanBluefox) A text of more than 40 words is no command: the summary of Mio (admin) set an alarm for 2 o'clock from "Seite 21_Alarm" of its findings
+* (@GermanBluefox) Message `ask` takes `purpose: 'chat'`: a free question without anything of the house, like a wake word for free questions
+
 ### 1.21.1 (2026-12-17)
 * (@GermanBluefox) Alarms/timers: spelled-out numbers like "fünfzehn Uhr" or "zwanzig Minuten" are recognized, "einen" is no longer read as 1 o'clock (#68)
 * (@GermanBluefox) Clock times like "zwanzig nach sieben", "zehn vor acht" or "twenty past seven" are understood (were 20:00 and 10:00)

@@ -199,6 +199,11 @@ Test zeigt das als verpasste Abgabe.
 - Nur der Text einer Aufnahme, ohne Antwort: `sendTo('assistant.0', 'transcribe', { audio: <base64>,
   format: 'webm', language: 'de' }, cb)` → `{ text }`, mit der Spracherkennung des Reiters Sprache. Der
   Admin-Adapter nutzt das, wenn Mio auf der Seite Systemzustand mit der Spracherkennung des Assistenten zuhört.
+- Eine **freie Frage** ohne alles vom Haus: `sendTo('assistant.0', 'ask', { text, purpose: 'chat' }, cb)` — wie ein
+  Wake-Word für freie Fragen (§6): keine Routinen und Befehle, das Cloud-Modell ohne Geräteliste und ohne seine
+  Tools, in einem eigenen Gespräch. So fragt die Zusammenfassung von Mio auf der Seite Systemzustand im Admin.
+- Ein Text mit **mehr als 40 Wörtern** ist kein Befehl: Routinen, Regeln und smart-text2command fallen weg, die
+  Cloud-Stufe antwortet (ein Prompt eines anderen Adapters mit „Seite 21_Alarm“ stellte sonst einen Wecker).
 - **Fotos** aus Telegram gehen mit ihrer Bildunterschrift als Frage an das Cloud-Modell (ohne: „Was ist auf diesem
   Bild?“); ein Album ist eine Frage. Ein Skript schickt Bilder genauso: `sendTo('assistant.0', 'ask', { text,
   images: [{ data: <base64>, mimeType: 'image/jpeg' }] }, cb)` — JPEG, PNG, GIF oder WebP, höchstens 4, je unter
@@ -1508,7 +1513,7 @@ Alles, was der Assistent kann, ist aus einem Skript erreichbar. Die Antwort komm
 
 | Befehl                                               | Message                                                                  | Antwort                                                                      |
 |------------------------------------------------------|--------------------------------------------------------------------------|------------------------------------------------------------------------------|
-| `ask`                                                | `{ text, source? }` oder `{ audio, format, source? }`, dazu `images`/`video` | `{ answer }` / `{ error }` — die komplette Pipeline, wie per Sprache gefragt; mit `audio` zusätzlich `heard` (erkannter Text) |
+| `ask`                                                | `{ text, source? }` oder `{ audio, format, source? }`, dazu `images`/`video`, `purpose: 'chat'` (freie Frage) | `{ answer }` / `{ error }` — die komplette Pipeline, wie per Sprache gefragt; mit `audio` zusätzlich `heard` (erkannter Text) |
 | `askUser`                                            | `{ question, room?/target?/source?, timeoutMs? }`                        | `{ answer }` / `{ timeout: true }` — fragen und warten (§9)                  |
 | `notify`                                             | `{ text, severity?, target?/room?, onlyWhenHome? }`                      | `{ spoken }` — Systemmeldung sprechen (§9)                                   |
 | `tts` / `ttsAvailable`                               | `{ text, language? }` / `{}`                                             | ein WAV als base64 / ob eine Engine konfiguriert ist                         |

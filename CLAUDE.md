@@ -193,6 +193,12 @@ Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`
   Wake-Words). Stopwort, `askUser`-Antwort, Dialogmodus-Befehl und lokales LLM bleiben. Tests: `wakeWordLanguage.test.js`,
   `esphome.test.js` (Zweck bleibt in der Rückfrage, nächstes Gespräch ohne Wake-Word = Haus), `llm.test.js` (keine
   Tools). main-Routing ohne Test.
+  **`ask` mit `purpose: 'chat'`** (2026-12-17) = dasselbe per sendTo; die Zusammenfassung von Mio (admin,
+  `src/lib/health/mio.ts`, Quelle `admin-mio-summary`) schickt es. Anlass: Mios ganzer Prompt kam per `ask`, die
+  Regeln lasen „Seite 21_Alarm“/„Seite 02_Erdgeschoss“ als Befehl und stellten auf vitanova einen Wecker auf 2:00.
+  Dazu **Texte über 40 Wörter** (`nlu.longTextWords`, `MAX_COMMAND_WORDS`) überspringen Routinen, Regeln und
+  smart-t2c (auch ohne Cloud; lokales LLM bleibt) — schützt auch die Fragen an Mio (`admin-mio`, mit Tools). Auf
+  vitanova per `text.request` geprüft (48 Wörter → pi-agent „OK“).
 - **Schnellbefehle über den gemeinsamen Katalog** (Nutzerwunsch 2026-11-21: „die Schnellbefehle doch direkt vom
   Assistant … Zeige…, Rufe…“; nicht committet, nicht live). `src/lib/standards.ts` `StandardRegistry`: fragt `help`
   jeder laufenden Instanz mit `common.supportedMessages.help` (nie sich selbst, 4 parallel, 5 s Timeout), merkt

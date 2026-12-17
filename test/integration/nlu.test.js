@@ -8,6 +8,8 @@ const {
     splitCommands,
     spelledNumbersToDigits,
     mentionsScript,
+    longTextWords,
+    MAX_COMMAND_WORDS,
     dialogCommand,
     cyrillicToLatin,
 } = require('../../build/lib/nlu.js');
@@ -961,6 +963,31 @@ test('mentionsScript: a request about a script goes to the cloud model, whatever
     ]) {
         assert.equal(mentionsScript(text), false, text);
     }
+});
+
+test('longTextWords: a prompt or a letter is no command, a long combined command is', () => {
+    // the summary of the admin's Mio: the rules set an alarm for 2 o'clock from "Seite 21_Alarm"
+    const mio = [
+        'You are Mio, the tomcat on the system status page of ioBroker admin. The deep check of the system is done.',
+        'Sum up for the user in two to four short sentences, as Mio (first person, friendly, exact).',
+        'Findings:',
+        '- id=missingUsage/vis-2.0/Projekt JaegerDesign › Seite 21_Alarm | warning | config | benutzt Objekte, die es nicht gibt',
+        '- id=missingUsage/vis-2.0/Projekt JaegerDesign › Seite 02_Erdgeschoss | warning | config',
+        '- id=missingUsage/vis-2.0/Projekt JaegerDesign › Seite 27_Wetter | warning | config',
+        'The user says: Sum up the state of my system.',
+    ].join('\n');
+    assert.ok(longTextWords(mio) > MAX_COMMAND_WORDS);
+
+    for (const text of [
+        'Licht an',
+        'Schalte bitte das Licht im Wohnzimmer und in der Küche an, stelle das Rollo im Schlafzimmer auf 30 Prozent und mach die Heizung im Bad auf 22 Grad',
+        'Weck mich morgen um zwanzig nach sieben',
+        'выключи свет в гостиной через 2 часа',
+    ]) {
+        assert.equal(longTextWords(text), 0, text);
+    }
+    // a dash or an arrow alone is no word
+    assert.equal(longTextWords(`${'Licht – '.repeat(MAX_COMMAND_WORDS)}an`), MAX_COMMAND_WORDS + 1);
 });
 
 test('dialogCommand: switching the dialog mode of a satellite, but not a question about it', () => {
