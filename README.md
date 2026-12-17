@@ -237,7 +237,7 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 1.21.2 (2026-12-17)
 * (@GermanBluefox) A text of more than 40 words is no command: the summary of Mio (admin) set an alarm for 2 o'clock from "Seite 21_Alarm" of its findings
 * (@GermanBluefox) Message `ask` takes `purpose: 'chat'`: a free question without anything of the house, like a wake word for free questions
 
@@ -258,9 +258,6 @@ train it twice.
 
 ### 1.19.2 (2026-12-12)
 * (GermanBluefox) Fixed: Azure speech credentials from the central credential store were not used (field subscriptionKey) (#64)
-
-### 1.19.1 (2026-12-11)
-* (GermanBluefox) Fixed double "Uhr" in German spoken time answers: the time is now said as "20 Uhr 28" (#62)
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
