@@ -1009,7 +1009,7 @@ export function parseClockTime(text: string): { hour: number; minute: number } |
     // is 7:20, not 20:00 ("um 20"). Not before a unit: "5 nach 10 Minuten" is no clock time.
     if (
         (m = t.match(
-            /(?<![\d:.,])(\d{1,2})\s+(nach|vor)\s+(halb\s+)?(\d{1,2})(?![\d:.,])(?!\s*(?:minut|stund|sekund|min|sek))/u,
+            /(?<![\d:.,])(\d{1,2})\s+(nach|vor)\s+(halb\s+)?(\d{1,2})(?![\d:])(?![.,]\d)(?!\s*(?:minut|stund|sekund|min|sek))/u,
         ))
     ) {
         const minutes = +m[1];
@@ -1026,7 +1026,7 @@ export function parseClockTime(text: string): { hour: number; minute: number } |
     // "M past H" → H:M ("twenty past seven"). "M to H" is left out: "set lamp 2 to 5" is no clock time.
     if (
         (m = t.match(
-            /(?<![\d:.,])(\d{1,2})\s+(?:minutes?\s+)?past\s+(\d{1,2})(?![\d:.,])(?!\s*(?:minute|hour|second))/u,
+            /(?<![\d:.,])(\d{1,2})\s+(?:minutes?\s+)?past\s+(\d{1,2})(?![\d:])(?![.,]\d)(?!\s*(?:minute|hour|second))/u,
         )) &&
         +m[1] >= 1 &&
         +m[1] <= 29
