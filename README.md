@@ -238,6 +238,7 @@ train it twice.
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+* (@sadam6752-tech) Spoken replies for ESPHome satellites are compressed FLAC (FIXED and LPC predictors, Rice residual) instead of uncompressed: a 48 kHz reply needs about 35 kB/s instead of 96 kB/s, so it no longer stalls or breaks off on a weak Wi-Fi link
 * (@GermanBluefox) Fixed: clock time "M nach/vor H" followed by a full stop was parsed wrong (#70)
 
 ### 1.21.2 (2026-12-17)
