@@ -12,6 +12,7 @@
  * {@link LanguageTts} applies this in front of every TTS engine; {@link VoicePerLanguage} picks the voice of the
  * table "voice per language" for it.
  */
+import type { SttEngine } from './stt';
 import type { TtsEngine, TtsResult } from './tts';
 import type { VoiceGender } from './voiceGender';
 
@@ -362,6 +363,75 @@ export function parseVoiceTable(rows: unknown): Record<string, LanguageVoice> {
         }
     }
     return table;
+}
+
+/** Speech recognition providers a row of the table "voice per language" can choose (Piper only speaks). */
+export type SttChoice = 'openai' | 'openrouter' | 'azure' | 'aws' | 'vosk' | 'parakeet';
+
+const STT_CHOICES: readonly string[] = ['openai', 'openrouter', 'azure', 'aws', 'vosk', 'parakeet'];
+
+/**
+ * Parse the column "speech recognition" of the table "voice per language" into ISO code → provider. One model is
+ * rarely good in every language (Canary of ioBroker.voice is fast and exact in Russian, but garbles German that
+ * Whisper gets right), and the language is known before the recording: the wake word or the satellite says it.
+ * Empty or unknown cells are skipped — that language keeps the provider above.
+ */
+export function parseSttTable(rows: unknown): Record<string, SttChoice> {
+    const table: Record<string, SttChoice> = {};
+    if (!Array.isArray(rows)) {
+        return table;
+    }
+    for (const row of rows as { language?: unknown; stt?: unknown }[]) {
+        const lang = cellLanguage(row?.language);
+        const stt = typeof row?.stt === 'string' ? row.stt.trim() : '';
+        if (lang && STT_CHOICES.includes(stt)) {
+            table[lang] = stt as SttChoice;
+        }
+    }
+    return table;
+}
+
+/** Where the speech recognition per language writes its debug line. */
+export type DebugLog = { debug(msg: string): void };
+
+/** One speech recognition per language, the main one for every other language. */
+export class SttPerLanguage implements SttEngine {
+    /**
+     * @param main the speech recognition above, with its fallback
+     * @param byLanguage ISO code → engine (with the same fallback) and its provider name for the log
+     * @param log for one debug line per recording
+     */
+    constructor(
+        readonly main: SttEngine,
+        readonly byLanguage: Record<string, { name: string; engine: SttEngine }>,
+        private readonly log: DebugLog,
+    ) {}
+
+    /** The engine for a language ('de-DE' counts as 'de'); undefined = the main one. */
+    routeOf(lang: string): { name: string; engine: SttEngine } | undefined {
+        return this.byLanguage[cellLanguage(lang)];
+    }
+
+    transcribe(pcm: Buffer, sampleRate: number, lang: string, hints?: string[]): Promise<string> {
+        const route = this.routeOf(lang);
+        if (route) {
+            this.log.debug(`Speech-to-text for "${cellLanguage(lang)}": ${route.name}`);
+        }
+        return (route?.engine ?? this.main).transcribe(pcm, sampleRate, lang, hints);
+    }
+
+    /** Prepare the engine of `lang` and every engine of the table for its own language (Vosk loads a model each). */
+    async prepare(lang: string): Promise<void> {
+        const jobs: [SttEngine, string][] = [[this.routeOf(lang)?.engine ?? this.main, lang]];
+        for (const [code, route] of Object.entries(this.byLanguage)) {
+            if (code !== cellLanguage(lang)) {
+                jobs.push([route.engine, code]);
+            }
+        }
+        for (const [engine, code] of jobs) {
+            await engine.prepare?.(code);
+        }
+    }
 }
 
 /** The gender in a table cell, '' for none. */

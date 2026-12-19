@@ -558,6 +558,12 @@ speech recognition/synthesis available; **it does not open any network port**. T
   Not known are e.g. Azure without a voice set for the language and Piper voices with several speakers — set the
   column there. Without a gender the fixed answers stay female as before. For the voice set above, a row with only
   language and gender is enough.
+  The column **Speech recognition** picks the speech-to-text provider for the language of the row, because one model
+  is rarely good in all of them: ioBroker.voice with Canary is fast and exact in Russian but garbles German, which
+  Whisper gets right. The language is the one the satellite listens in, or the language of the wake word (table
+  "Language and purpose per wake word"), so it is known before the recording. Each provider uses the instance, server, model and key
+  set above (their fields appear as soon as a row uses the provider), and the fallback above applies to every row.
+  "As above" (empty) keeps the speech-to-text provider above; without such a row nothing changes.
   A question in another language gets its answer in that language too: Cyrillic tells Russian, and English and
   German are told apart by their small words ("what time is it" on a German satellite → English answer and
   voice). This is what the built-in answers (time, devices, timers …) use; short commands like "Licht an" stay in

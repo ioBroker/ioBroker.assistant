@@ -23,7 +23,7 @@ import * as path from 'node:path';
 import { CachedTts } from './ttsCache';
 import { FallbackStt, FallbackTts, type NamedEngine } from './fallback';
 import { isoToLocale } from './lang';
-import { LanguageTts, VoicePerLanguage, type LanguageVoice } from './speechLanguage';
+import { LanguageTts, SttPerLanguage, VoicePerLanguage, type LanguageVoice, type SttChoice } from './speechLanguage';
 import type { VoiceLogger } from './download';
 
 export type SpeechProvider = 'openai' | 'openrouter' | 'azure' | 'aws' | 'vosk' | 'parakeet' | 'piper';
@@ -86,6 +86,11 @@ export interface EngineContext {
      * A model only for OpenAI and OpenRouter, the others have no choice.
      */
     voicesByLanguage?: Record<string, LanguageVoice>;
+    /**
+     * Column "speech recognition" of the same table (ISO code → STT provider); absent or empty = the provider above
+     * for every language. Each provider takes its instance, server, model and key from the settings above.
+     */
+    sttByLanguage?: Record<string, SttChoice>;
     /** Language the answering tier reported for exactly this text (pi-agent `language`); absent → by its letters. */
     reportedLanguage?: (text: string) => string | undefined;
     /** Instance of ioBroker.voice for the provider `parakeet`, e.g. 'voice.0'. */
@@ -119,6 +124,34 @@ function requireOpenRouter(creds: VoiceCredentials): void {
 }
 
 export function createSttEngine(provider: SpeechProvider, ctx: EngineContext): SttEngine {
+    const main = sttWithFallback(provider, ctx);
+    const rows = Object.entries(ctx.sttByLanguage || {}).filter(([, choice]) => choice !== provider);
+    if (!rows.length) {
+        return main;
+    }
+    // one engine per provider, shared by its languages
+    const built = new Map<SpeechProvider, SttEngine>();
+    const byLanguage: Record<string, { name: string; engine: SttEngine }> = {};
+    for (const [lang, choice] of rows) {
+        let engine = built.get(choice);
+        if (!engine) {
+            try {
+                engine = sttWithFallback(choice, ctx);
+                built.set(choice, engine);
+            } catch (e) {
+                ctx.log.warn(
+                    `Speech-to-text '${choice}' for '${lang}' unavailable (${(e as Error).message}) — using '${provider}'`,
+                );
+                continue;
+            }
+        }
+        byLanguage[lang] = { name: choice, engine };
+    }
+    return Object.keys(byLanguage).length ? new SttPerLanguage(main, byLanguage, ctx.log) : main;
+}
+
+/** One speech recognition with the fallback of the settings (none when it is the same provider). */
+function sttWithFallback(provider: SpeechProvider, ctx: EngineContext): SttEngine {
     const primary: NamedEngine<SttEngine> = { name: provider, engine: buildSttEngine(provider, ctx) };
     const fallback = ctx.sttFallback && ctx.sttFallback !== provider ? ctx.sttFallback : '';
     if (!fallback) {
