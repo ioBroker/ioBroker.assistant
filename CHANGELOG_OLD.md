@@ -1,4 +1,7 @@
 # Older changes
+## 1.19.2 (2026-12-12)
+* (GermanBluefox) Fixed: Azure speech credentials from the central credential store were not used (field subscriptionKey) (#64)
+
 ## 1.19.1 (2026-12-11)
 * (GermanBluefox) Fixed double "Uhr" in German spoken time answers: the time is now said as "20 Uhr 28" (#62)
 
