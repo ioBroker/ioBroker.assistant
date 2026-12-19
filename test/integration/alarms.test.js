@@ -107,6 +107,13 @@ test('parseClockTime: "M nach/vor H" and "M past H"', () => {
     assert.equal(parseClockTime('5 nach 10 Minuten'), null);
     // "to" stays out: a level command is no clock time
     assert.equal(parseClockTime('set lamp 2 to 5'), null);
+    // a full stop at the end of the sentence (STT with punctuation, #70)
+    assert.deepEqual(parseClockTime('20 nach 7.'), { hour: 7, minute: 20 });
+    assert.deepEqual(parseClockTime('zehn vor acht.'), { hour: 7, minute: 50 });
+    assert.deepEqual(parseClockTime('twenty past seven.'), { hour: 7, minute: 20 });
+    // ... but a decimal number after it is still no hour
+    assert.equal(parseClockTime('5 nach 7.5'), null);
+    assert.equal(parseClockTime('5 nach 7,5'), null);
 });
 
 test('NLU: spelled-out numbers in alarms and timers (#68)', () => {
@@ -132,6 +139,11 @@ test('NLU: spelled-out numbers in alarms and timers (#68)', () => {
     expectAlarm('Weck mich um zwanzig nach sieben', 7, 20);
     expectAlarm('Weck mich um zehn vor acht', 7, 50);
     expectAlarm('Wake me up at twenty past seven', 7, 20);
+    // a full stop at the end of the sentence (#70)
+    expectAlarm('Wecker auf 20 nach 7', 7, 20);
+    expectAlarm('Wecker auf 20 nach 7.', 7, 20);
+    expectAlarm('Wecker auf zwanzig nach sieben.', 7, 20);
+    expectAlarm('Wecker um zehn vor acht.', 7, 50);
     assert.equal(nlu.parse('Hast du einen Wecker?').action, 'alarmQuery');
     expectTimer('Timer zwanzig Minuten', 1200);
     expectTimer('Timer fünf Minuten', 300);
