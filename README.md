@@ -237,7 +237,7 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 1.21.4 (2026-12-20)
 * (@sadam6752-tech) Speech recognition per language: a new column in the table "Voice per answer language" picks the speech-to-text provider for that language (e.g. Canary of ioBroker.voice for Russian, Whisper for German); empty keeps the provider above, the fallback applies to every row
 
 ### 1.21.3 (2026-12-19)
@@ -255,13 +255,6 @@ train it twice.
 ### 1.21.0 (2026-12-17)
 * (@GermanBluefox) Message `transcribe`: only the text of a recording, without an answer (for Mio of admin)
 * (@GermanBluefox) Commands to the controls of a satellite are confirmed with ack
-
-### 1.20.0 (2026-12-14)
-* (@GermanBluefox) Device names in several languages: a device named "Stehlampe" in German and "Торшер" in Russian is understood by both names, and the answer uses the language of the request (the language of the wake word, or the language a chat question is written in). "Translate all names" on the tab Devices proposes translations, which are checked and saved in a table
-* (@GermanBluefox) ESPHome satellite apps that detect the wake word themselves (e.g. Android Voice Assistant) get a second check of the wake word by the speech recognition: a false trigger (TV) ends silently
-* (@GermanBluefox) Satellite dialog: a wake word shows as active only after the device confirmed it; a device that takes no wake words from ioBroker gets a hint instead
-* (@GermanBluefox) ESPHome satellites: a request said right after the wake word lost its first syllable under the device's wake sound ("выключи свет" became "включи свет"); the speech recognition now gets the recording from its start in that case
-* (@GermanBluefox) With smart-text2command, device commands go to it at once: before, each command first waited for the device list of the assistant (about 9 s on a Raspberry Pi). The device list is also no longer rebuilt before an answer, only after it
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
