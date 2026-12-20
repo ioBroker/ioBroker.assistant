@@ -575,6 +575,12 @@ wähle:
   beim Start, was erkannt wurde und wo es fehlt. Unbekannt sind z. B. Azure ohne eingestellte Stimme für die Sprache
   und Piper-Stimmen mit mehreren Sprechern — dort hilft die Spalte. Ohne Angabe bleiben die festen Antworten weiblich
   wie bisher. Für die Stimme oben genügt eine Zeile nur mit Sprache und Geschlecht.
+  Die Spalte **Spracherkennung** wählt den Spracherkennungs-Anbieter für die Sprache der Zeile, weil ein Modell selten
+  in allen Sprachen gut ist: ioBroker.voice mit Canary ist im Russischen schnell und genau, verstümmelt aber Deutsch,
+  das Whisper richtig erkennt. Die Sprache ist die, in der der Satellit hört, oder die Sprache des Wake-Words (Tabelle
+  „Sprache und Zweck pro Wake-Word“) — sie steht also vor der Aufnahme fest. Jeder Anbieter nimmt Instanz, Server, Modell und
+  Schlüssel von oben (deren Felder erscheinen, sobald eine Zeile den Anbieter nutzt), und die Reserve oben gilt für
+  jede Zeile. „Wie oben“ (leer) behält den Anbieter oben; ohne eine solche Zeile ändert sich nichts.
   Eine Frage in einer anderen Sprache bekommt ihre Antwort auch in dieser Sprache: Kyrillisch verrät Russisch,
   Englisch und Deutsch werden an ihren kleinen Wörtern erkannt („what time is it“ an einem deutschen Satelliten →
   englische Antwort und Stimme). Das nutzen die eingebauten Antworten (Uhrzeit, Geräte, Timer …); kurze Befehle wie

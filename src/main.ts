@@ -239,6 +239,7 @@ import {
     normalizeVoiceTable,
     parseVoiceGenders,
     parseVoiceTable,
+    parseSttTable,
     questionLanguage,
     replyLanguageLine,
     scriptLanguage,
@@ -1365,6 +1366,7 @@ class Assistant extends Adapter {
             ttsMaxChars: parseTtsMaxChars(cfg.ttsMaxChars),
             language: String(cfg.voiceLanguage || this.language || ''),
             voicesByLanguage: parseVoiceTable(cfg.ttsVoices),
+            sttByLanguage: parseSttTable(cfg.ttsVoices),
             reportedLanguage: text => this.reportedLanguage(text),
             parakeetInstance: (cfg.parakeetInstance || '').trim().replace(/^system\.adapter\./, ''),
             sendMessage: (instance, command, message) =>

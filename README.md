@@ -237,6 +237,9 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (@sadam6752-tech) Speech recognition per language: a new column in the table "Voice per answer language" picks the speech-to-text provider for that language (e.g. Canary of ioBroker.voice for Russian, Whisper for German); empty keeps the provider above, the fallback applies to every row
+
 ### 1.21.3 (2026-12-19)
 * (@sadam6752-tech) Spoken replies for ESPHome satellites are compressed FLAC (FIXED and LPC predictors, Rice residual) instead of uncompressed: a 48 kHz reply needs about 35 kB/s instead of 96 kB/s, so it no longer stalls or breaks off on a weak Wi-Fi link
 * (@GermanBluefox) Fixed: clock time "M nach/vor H" followed by a full stop was parsed wrong (#70)

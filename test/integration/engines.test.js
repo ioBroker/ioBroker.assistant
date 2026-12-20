@@ -203,3 +203,84 @@ test('STT base URL: no OpenAI key needed for an own server', () => {
     assert.throws(() => createSttEngine('openai', ctx()), /API key/);
     assert.equal(createSttEngine('openai', ctx({ sttBaseUrl: 'http://127.0.0.1:8000' })).constructor.name, 'OpenAiStt');
 });
+
+test('speech recognition per language: the column of the voices table picks the engine of a language', async () => {
+    const { parseSttTable, SttPerLanguage } = require('../../build/lib/voice/speechLanguage.js');
+    assert.deepEqual(
+        parseSttTable([
+            { language: 'ru', voice: 'nadine', stt: 'parakeet' },
+            { language: 'de-DE', stt: 'openai' },
+            { language: 'en', voice: 'sabrina', stt: '' },
+            { language: 'fr', stt: 'piper' },
+            { language: '', stt: 'vosk' },
+        ]),
+        { ru: 'parakeet', de: 'openai' },
+        'empty, unknown and speaking-only providers are skipped',
+    );
+    assert.deepEqual(parseSttTable(undefined), {});
+
+    const withKey = ctx({ creds: { ...ctx().creds, openaiKey: 'sk-x' } });
+    // without the column (or only rows with the provider above) nothing changes
+    assert.equal(createSttEngine('openai', withKey).constructor.name, 'OpenAiStt');
+    assert.equal(createSttEngine('openai', { ...withKey, sttByLanguage: { de: 'openai' } }).constructor.name, 'OpenAiStt');
+
+    const router = createSttEngine('openai', { ...withKey, sttByLanguage: { ru: 'vosk' }, sttFallback: 'azure' });
+    assert.ok(router instanceof SttPerLanguage);
+    assert.equal(router.routeOf('ru').name, 'vosk');
+    assert.equal(router.routeOf('ru-RU').name, 'vosk');
+    assert.equal(router.routeOf('de'), undefined);
+    assert.equal(router.main.constructor.name, 'OpenAiStt', 'the azure fallback without a key is dropped');
+
+    // a provider that cannot be built leaves its language on the main engine
+    const warnings = [];
+    const log = { ...silentLog, warn: m => warnings.push(m) };
+    assert.equal(
+        createSttEngine('openai', { ...withKey, log, sttByLanguage: { ru: 'azure' } }).constructor.name,
+        'OpenAiStt',
+    );
+    assert.match(warnings.join('\n'), /'azure' for 'ru' unavailable/);
+
+    // routing: each language reaches its engine, the rest the main one
+    const heard = [];
+    const fake = name => ({ transcribe: async (_pcm, _rate, lang) => (heard.push(`${name}:${lang}`), name) });
+    const perLang = new SttPerLanguage(fake('main'), { ru: { name: 'voice', engine: fake('voice') } }, silentLog);
+    assert.equal(await perLang.transcribe(Buffer.alloc(2), 16000, 'ru'), 'voice');
+    assert.equal(await perLang.transcribe(Buffer.alloc(2), 16000, 'de'), 'main');
+    assert.equal(await perLang.transcribe(Buffer.alloc(2), 16000, ''), 'main');
+    assert.deepEqual(heard, ['voice:ru', 'main:de', 'main:']);
+});
+
+test('speech recognition per language: a failing engine of a language uses the fallback of the settings', async () => {
+    const { FallbackStt } = require('../../build/lib/voice/fallback.js');
+    const { SttPerLanguage } = require('../../build/lib/voice/speechLanguage.js');
+    const broken = { transcribe: async () => Promise.reject(new Error('down')) };
+    const reserve = { transcribe: async () => 'reserve' };
+    const withFallback = new FallbackStt(
+        [
+            { name: 'parakeet', engine: broken },
+            { name: 'openai', engine: reserve },
+        ],
+        silentLog,
+    );
+    const perLang = new SttPerLanguage({ transcribe: async () => 'main' }, { ru: { name: 'parakeet', engine: withFallback } }, silentLog);
+    assert.equal(await perLang.transcribe(Buffer.alloc(2), 16000, 'ru'), 'reserve');
+
+    // and every engine of the table is built with that fallback
+    const withKey = ctx({ creds: { ...ctx().creds, openaiKey: 'sk-x' } });
+    const router = createSttEngine('openai', { ...withKey, sttByLanguage: { ru: 'vosk' }, sttFallback: 'openai' });
+    assert.equal(router.routeOf('ru').engine.constructor.name, 'FallbackStt');
+    assert.equal(router.main.constructor.name, 'OpenAiStt', 'no fallback behind the same provider');
+});
+
+test('speech recognition per language: prepare warms every engine for its own language', async () => {
+    const { SttPerLanguage } = require('../../build/lib/voice/speechLanguage.js');
+    const prepared = [];
+    const fake = name => ({ transcribe: async () => '', prepare: async lang => void prepared.push(`${name}:${lang}`) });
+    const perLang = new SttPerLanguage(
+        fake('main'),
+        { ru: { name: 'vosk', engine: fake('vosk') }, uk: { name: 'vosk', engine: fake('vosk2') } },
+        silentLog,
+    );
+    await perLang.prepare('de');
+    assert.deepEqual(prepared, ['main:de', 'vosk:ru', 'vosk2:uk']);
+});
