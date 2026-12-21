@@ -43,6 +43,16 @@ test('ask: sends text, conversation and instructions, with a unique request id a
     assert.equal('language' in first.message, false, 'no language, no field');
 });
 
+test('ask: a question on its own asks pi-agent to start its conversation anew, others do not', async () => {
+    // the summary of the admin's Mio: with the earlier summaries in the history the model repeated them, then garbled
+    const host = fakeHost(() => ({ answer: 'Alles läuft.' }));
+    const harness = new PiAgentHarness(host, 'pi-agent.0');
+    await harness.ask({ text: 'Fasse zusammen', conversation: 'admin-mio-summary-chat', instructions: '', once: true });
+    await harness.ask({ text: 'Und jetzt?', conversation: 'chat', instructions: '' });
+    assert.equal(host.sent[0].message.once, true);
+    assert.equal('once' in host.sent[1].message, false, 'no once, no field');
+});
+
 test('ask: the language goes along, so pi-agent asks its confirmation questions in it', async () => {
     // A Russian satellite asked "… Sag ja oder nein." (system language de): the German "Ja" came back empty from the STT
     const host = fakeHost(() => ({ answer: 'Установить Лампа в true? Скажи да или нет. [[LISTEN]]' }));

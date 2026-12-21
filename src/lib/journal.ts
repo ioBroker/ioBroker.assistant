@@ -133,6 +133,11 @@ export interface JournalOrigin {
      * Absent = looked up from `wakeWord` in the table of the settings.
      */
     purpose?: 'home' | 'chat';
+    /**
+     * A question on its own (`ask` with `once`): answered without the earlier turns of its conversation, and kept for
+     * no later one. The summary of the admin's Mio sends it.
+     */
+    once?: boolean;
 }
 
 /** What a transport reports after it synthesised the reply. */

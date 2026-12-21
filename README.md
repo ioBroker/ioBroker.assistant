@@ -237,6 +237,9 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (@GermanBluefox) Message `ask` takes `once: true`: a question without the earlier turns of its conversation
+
 ### 1.21.4 (2026-12-20)
 * (@sadam6752-tech) Speech recognition per language: a new column in the table "Voice per answer language" picks the speech-to-text provider for that language (e.g. Canary of ioBroker.voice for Russian, Whisper for German); empty keeps the provider above, the fallback applies to every row
 

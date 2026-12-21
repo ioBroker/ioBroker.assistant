@@ -372,6 +372,12 @@ interface AskMessage {
      * of the admin's Mio sends it. Default `home`.
      */
     purpose?: 'home' | 'chat';
+    /**
+     * A question on its own: answered without the earlier turns of its conversation, and kept for no later one;
+     * pi-agent starts its conversation anew. The summary of the admin's Mio sends it: with the earlier summaries in
+     * the history, a model repeated them and then wrote garbled text.
+     */
+    once?: boolean;
     /** Pictures for the cloud model: `[{ data: base64, mimeType }]`, at most 4 (see lib/media). */
     images?: unknown;
     /**
@@ -834,6 +840,8 @@ class Assistant extends Adapter {
          * no device list, no tools — the model answers from what it knows, in a conversation of its own.
          */
         freeTalk: boolean;
+        /** A question on its own (`ask` with `once`): no earlier turns go along, and it is kept for no later one. */
+        once: boolean;
     }>();
     /** The table `wakeWordLanguages`: language and purpose per wake word; read once, the settings restart the adapter. */
     private wakeProfiles: Map<string, WakeWordProfile> | null = null;
@@ -4905,9 +4913,11 @@ class Assistant extends Adapter {
             const asker = typeof message === 'string' ? undefined : (message as { chatId?: unknown; user?: unknown });
             const recipient = asker?.chatId ?? asker?.user;
             // `purpose: 'chat'`: a free question, nothing of the house (the summary of the admin's Mio)
+            // `once`: a question on its own, without the earlier turns of its conversation (also the summary of Mio)
             const origin: JournalOrigin = {
                 ...heard,
                 ...(typeof message !== 'string' && message?.purpose === 'chat' ? { purpose: 'chat' as const } : {}),
+                ...(typeof message !== 'string' && message?.once === true ? { once: true } : {}),
             };
             const answer = await this.answer(question, source, origin, attachments, spoken, {
                 caller,
@@ -5096,6 +5106,7 @@ class Assistant extends Adapter {
                 caller: sender.caller || '',
                 recipient: sender.recipient || '',
                 freeTalk,
+                once: !!origin.once,
             },
             () =>
                 this.journal
@@ -5112,6 +5123,12 @@ class Assistant extends Adapter {
                               this.journal?.step({
                                   stage: 'request',
                                   title: `${origin.transport ? 'Wake word for free questions' : "A free question (purpose 'chat')"}${origin.wakeWord ? ` ("${origin.wakeWord}")` : ''}: no commands of the house, a conversation of its own`,
+                              });
+                          }
+                          if (origin.once) {
+                              this.journal?.step({
+                                  stage: 'request',
+                                  title: 'A question on its own: without the earlier turns of the conversation',
                               });
                           }
                           return this.answerTracked(question, source);
@@ -5176,7 +5193,8 @@ class Assistant extends Adapter {
     }
 
     private async answerTracked(question: string, source: string): Promise<string> {
-        const useCtx = this.config.useConversationContext !== false;
+        // A question on its own neither gets the earlier turns nor becomes one for the next question
+        const useCtx = this.config.useConversationContext !== false && !this.requestOrigin.getStore()?.once;
         // A free conversation has its own thread: "and how old do they get?" belongs to it, not to the lights
         const thread = this.conversationKey(source);
         const history = useCtx ? this.context.get(thread) : [];
@@ -6083,6 +6101,7 @@ class Assistant extends Adapter {
                 images,
                 satellite,
                 tts,
+                once: !!this.requestOrigin.getStore()?.once,
             });
             const spokenIn = harness.languageOf(answer);
             if (spokenIn) {

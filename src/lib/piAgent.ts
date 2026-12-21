@@ -58,6 +58,11 @@ export interface PiAgentRequest {
      */
     satellite?: string;
     tts?: string;
+    /**
+     * A question on its own: pi-agent starts its conversation anew, without the earlier questions in the history
+     * (versions that do not know it ignore the field and keep the history).
+     */
+    once?: boolean;
 }
 
 /**
@@ -121,6 +126,7 @@ export class PiAgentHarness {
                 ...(req.images?.length ? { images: req.images } : {}),
                 ...(req.satellite ? { satellite: req.satellite } : {}),
                 ...(req.tts ? { tts: req.tts } : {}),
+                ...(req.once ? { once: true } : {}),
                 requestId,
             },
             { timeout: this.timeoutMs },

@@ -194,6 +194,10 @@ missed hand-over.
 - A **free question** without anything of the house: `sendTo('assistant.0', 'ask', { text, purpose: 'chat' }, cb)`
   — like a wake word for free questions (§6): no routines and commands, the cloud model without the device list
   and its tools, in a conversation of its own. The summary of Mio on the health page of admin asks this way.
+- A **question on its own**: `sendTo('assistant.0', 'ask', { text, once: true }, cb)` — answered without the earlier
+  turns of its conversation, and kept for no later one; pi-agent starts its conversation anew (if it knows `once`).
+  The summary of Mio asks this way too: with the earlier summaries in the history, a model repeated them and then
+  wrote garbled text.
 - A text of **more than 40 words** is no command: routines, the rules and smart-text2command are skipped, the
   cloud tier answers it (a prompt of another adapter mentioning "Seite 21_Alarm" would otherwise set an alarm).
 - **Photos** from Telegram go to the cloud model with their caption as the question (without one: "What is in
@@ -1473,7 +1477,7 @@ Everything the assistant can do is reachable from a script. The reply always arr
 
 | Command | Message | Answer |
 |---|---|---|
-| `ask` | `{ text, source? }` or `{ audio, format, source? }`, optionally `images` / `video`, `purpose: 'chat'` (a free question) | `{ answer }` / `{ error }` — the full pipeline, like asking by voice; with `audio` also `heard` (the recognized text) |
+| `ask` | `{ text, source? }` or `{ audio, format, source? }`, optionally `images` / `video`, `purpose: 'chat'` (a free question), `once: true` (a question on its own) | `{ answer }` / `{ error }` — the full pipeline, like asking by voice; with `audio` also `heard` (the recognized text) |
 | `askUser` | `{ question, room?/target?/source?, timeoutMs? }` | `{ answer }` / `{ timeout: true }` — ask and wait (§9) |
 | `notify` | `{ text, severity?, target?/room?, onlyWhenHome? }` | `{ spoken }` — speak a system notification (§9) |
 | `tts` / `ttsAvailable` | `{ text, language? }` / `{}` | a WAV as base64 / whether an engine is configured |
