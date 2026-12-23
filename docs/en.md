@@ -384,15 +384,23 @@ adapter as the step "Adapter command".
 
 ### Routines (a phrase that does several things)
 
-A routine is a macro you wrote down: a phrase, a list of actions, one reply. Fill the **Routines** table
-on the Commands tab:
+Like a routine of Alexa: a phrase, a list of actions, one reply. On the Commands tab, under **Routines**, click
+**Add routine**:
 
-| Column | Example |
-|---|---|
-| **Name** | `Good night` |
-| **Phrases** | `good night, I am going to bed` — comma separated |
-| **Actions (JSON)** | `[{"setState":{"id":"hm-rpc.0.ABC.1.STATE","value":false}},{"say":"Sleep well"}]` |
-| **Reply** | `Good night!` (empty = say nothing) |
+- **When I say**: the phrases, separated by commas (`good night, I am going to bed`).
+- **Then**: any number of actions, run one after the other:
+  - **Set a state**: choose the state and enter the value. The field follows the state: on/off, a list, a number with
+    its limits and unit, or text. A state of your own (`0_userdata.0.…`) can start a script.
+  - **Run a command**: a sentence that runs as if you had said it (`blinds to 30 %`, `what is the weather like?`),
+    through every tier from the rules to the cloud model. A command starts no other routine.
+  - **Say something**: a text, where the phrase was said or in another room.
+- **Reply**: what the assistant says at the end. Empty: the answers of the commands, otherwise nothing. With "Confirm
+  switch commands with a beep" a tone replaces the silence when everything worked.
+
+The button **JSON** shows the same actions as text:
+`[{"setState":{"id":"hm-rpc.0.ABC.1.STATE","value":false}},{"command":"close the blinds"},{"say":"Sleep well","room":"Bath"}]`.
+
+Setting states and controlling devices needs "Allow writing states" on the Devices tab.
 
 The phrase is found anywhere in the sentence ("could you do good night please"), and case, punctuation and
 umlauts do not matter (`Büro` = `buero`). Only whole words count, so a routine on `light` is not triggered
@@ -400,8 +408,8 @@ by "light switch". If two routines match, the **longer** phrase wins.
 
 Routines are checked **before** the offline rule engine and before the LLM. That is the point: in "Good
 night, and the light off too" the rule engine would find "light" and do only that half, and the LLM would
-cost a round-trip for a decision you already made. Actions use the same shape as a trigger's, so a routine
-is really a trigger whose condition is a phrase — including `{"say":…,"room":…}` to speak somewhere.
+cost a round-trip for a decision you already made. In JSON the actions have the same shape as a trigger's; only
+`command` exists for routines alone.
 
 ---
 

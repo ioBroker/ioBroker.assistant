@@ -19,6 +19,21 @@ Langfristig sollen auch TTS/STT-Engines, Satelliten-Audio und Wake-Word hier hin
 Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`).
 
 **Fertig:**
+- **Routinen-Editor** (Nutzerwunsch 2026-12-23: „wie bei Alexa eine Phrase abspeichern“, „direkt einen State mit einem
+  Wert setzen und nicht nur über JSON“; released als 1.22.0 am 2026-12-24,
+  live auf vitanova seit 2026-12-23, dort im Admin angesehen, noch keine Routine per Sprache gelaufen). Die Tabelle
+  `routines` ist jetzt die Custom-Komponente `_routines` = `src-admin/src/RoutinesComponent.tsx`, gespeichert wird weiter
+  `native.routines[].actions` als JSON-Text (ältere Versionen lesen ihn). `src-admin/src/routineActions.ts` (ohne React):
+  `readActions` (null = nur JSON-Ansicht, z. B. ungültig oder unbekannte Felder; eine Aktion mit say + setState wird zu
+  zwei Zeilen), `writeActions`, `valueKind`/`valueOptions`/`fitValue` (Wertfeld nach `common.type`/`states`). Formular
+  von außen geändert (Import) erkennt `componentDidUpdate` über `seen`/`sent`. Backend: `RoutineAction.command` =
+  Satz, der per `runRoutineCommand` durch `produceAnswer` läuft (`requestOrigin.routine` gesetzt: startet keine
+  Routine, Ton nur einmal am Ende); `runRoutine` liefert die Antwort (`reply`, sonst die Antworten der Befehle, sonst
+  `[[DONE]]` bei `confirmWithTone`); `runTriggerAction` gibt den Grund zurück, wenn nicht geschrieben wurde (Trace).
+  `parseRoutineRows` lässt unfertige Aktionen (kein State, kein Wert) mit Warnung weg. Test: `routines.test.js`;
+  main-Routing nur
+  per Wegwerf-Harness geprüft. Der GUI-Build meldet `moduleParseIdleTimeout … dependencies may be missing`: harmlos,
+  Dateien und `shared`-Liste in `mf-manifest.json` sind dieselben wie vorher.
 - **Gerätenamen in mehreren Sprachen** (Nutzerwunsch 2026-12-13: Präsentationen auf Deutsch, selbst lieber Russisch;
   PR #67, live auf vitanova seit 2026-12-13 zusammen mit smart-text2command aus dem Fork `feat/russian` (50cdf07, liest
   auch `smartName` — dort stehen die russischen Namen von iot/Alexa) und `nluEngine: smart-text2command`; Räume

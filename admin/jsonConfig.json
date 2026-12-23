@@ -421,22 +421,19 @@
                     ],
                     "newLine": true
                 },
-                "routines": {
+                "_routines": {
                     "newLine": true,
-                    "type": "table",
-                    "label": "Routines",
-                    "help": "A phrase that runs a list of actions: \"Gute Nacht\" switches off five things and answers once. Phrases: several separated by commas (matched anywhere in the sentence, upper/lower case and umlauts do not matter). Actions as JSON, same shape as a trigger: [{\"setState\":{\"id\":\"hm-rpc.0.ABC.1.STATE\",\"value\":false}},{\"say\":\"Schlaf gut\",\"room\":\"Schlafzimmer\"}]. Reply: what the assistant answers (leave empty to stay silent). Matched before the offline rule engine and before the LLM, so a routine is never reinterpreted.",
+                    "type": "custom",
+                    "i18n": true,
+                    "url": "custom/customComponents.js",
+                    "name": "ConfigCustomAssistant/Components/RoutinesComponent",
+                    "guiApi": 2,
+                    "bundlerType": "module",
                     "xs": 12,
                     "sm": 12,
                     "md": 12,
                     "lg": 12,
-                    "xl": 12,
-                    "items": [
-                        { "type": "text", "attr": "name", "title": "Name", "width": "15%" },
-                        { "type": "text", "attr": "phrases", "title": "Phrases (comma separated)", "width": "30%" },
-                        { "type": "text", "attr": "actions", "title": "Actions (JSON)", "width": "35%" },
-                        { "type": "text", "attr": "reply", "title": "Reply", "width": "20%" }
-                    ]
+                    "xl": 12
                 }
             }
         },

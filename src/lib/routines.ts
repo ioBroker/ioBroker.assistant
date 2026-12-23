@@ -7,7 +7,8 @@
  * find the word "Licht" in "Gute Nacht, Licht aus bitte" and do only half of it.
  *
  * The actions are {@link TriggerAction}s, the same shape the proactive triggers use, so both share one
- * executor in the adapter — a routine is simply a trigger whose condition is a spoken phrase.
+ * executor in the adapter — a routine is simply a trigger whose condition is a spoken phrase. On top of that a
+ * routine can run a command in words ("Licht im Salon aus"), as if it had been said ({@link RoutineAction}).
  *
  * Ported from the Python original (`C:\iot\Hannah`, `core/hannah/routines.py`), whose matching rule
  * (normalise, then look for the phrase anywhere in the utterance) is kept: people say "mach mal Gute
@@ -15,13 +16,19 @@
  */
 import type { TriggerAction } from './triggers';
 
+/** One action of a routine: write a state, say something, or run a command in words. */
+export interface RoutineAction extends TriggerAction {
+    /** A request run as if it had been said ("Rollos auf 30 %"); it starts no other routine. */
+    command?: string;
+}
+
 /** One routine. */
 export interface Routine {
     name: string;
     /** Phrases that trigger it, already normalised (see {@link normalizePhrase}). */
     phrases: string[];
-    actions: TriggerAction[];
-    /** What to answer. Empty = answer nothing (the confirmation tone, if enabled, still plays). */
+    actions: RoutineAction[];
+    /** What to answer. Empty = the answers of its commands, else nothing (or the confirmation tone, if enabled). */
     reply: string;
 }
 
@@ -29,7 +36,7 @@ export interface Routine {
 export interface RoutineRow {
     name?: string;
     phrases?: string;
-    actions?: TriggerAction[] | string;
+    actions?: RoutineAction[] | string;
     reply?: string;
 }
 
@@ -68,6 +75,24 @@ export function splitPhrases(phrases: unknown): string[] {
 }
 
 /**
+ * What of a configured action can run, null when nothing is left. The editor of the settings stores a row while it is
+ * still being filled in, so a state without an id or without a value must not write `undefined` anywhere.
+ */
+function usableAction(action: RoutineAction | null | undefined, warn: (problem: string) => void): RoutineAction | null {
+    if (!action || typeof action !== 'object') {
+        return null;
+    }
+    const { setState, ...rest } = action;
+    if (setState?.id && setState.value !== undefined) {
+        return action;
+    }
+    if (setState) {
+        warn(setState.id ? `no value for the state ${setState.id}` : 'an action without a state');
+    }
+    return rest.say || rest.command ? rest : null;
+}
+
+/**
  * Turn settings-table rows into routines. The action column is JSON, parsed here so a typo surfaces as
  * one warning instead of a routine that quietly does nothing; a row without phrases or without anything
  * to do is skipped.
@@ -83,14 +108,14 @@ export function parseRoutineRows(
         if (!phrases.length) {
             continue;
         }
-        let actions: TriggerAction[] = [];
+        let actions: RoutineAction[] = [];
         const raw = row?.actions;
         if (Array.isArray(raw)) {
             actions = raw;
         } else if (typeof raw === 'string' && raw.trim()) {
             try {
                 const parsed: unknown = JSON.parse(raw);
-                actions = Array.isArray(parsed) ? (parsed as TriggerAction[]) : [];
+                actions = Array.isArray(parsed) ? (parsed as RoutineAction[]) : [];
             } catch (e) {
                 opts.warn?.(
                     `routine '${name || phrases[0]}': actions is not valid JSON (${(e as Error).message}) — skipped`,
@@ -98,7 +123,11 @@ export function parseRoutineRows(
                 continue;
             }
         }
-        actions = actions.filter(a => a && (a.say || a.setState));
+        actions = actions
+            .map(a =>
+                usableAction(a, problem => opts.warn?.(`routine '${name || phrases[0]}': ${problem} — action skipped`)),
+            )
+            .filter(a => a !== null);
         const reply = String(row?.reply ?? '').trim();
         if (!actions.length && !reply) {
             opts.warn?.(`routine '${name || phrases[0]}': nothing to do (no actions, no reply) — skipped`);

@@ -396,15 +396,24 @@ jede Nachricht an einen anderen Adapter als Schritt „Adapter-Befehl“.
 
 ### Routinen (eine Phrase, die mehreres tut)
 
-Eine Routine ist ein Makro, das du aufgeschrieben hast: eine Phrase, eine Liste von Aktionen, eine
-Antwort. Einzutragen in der Tabelle **Routinen** im Tab Befehle:
+Wie eine Routine bei Alexa: eine Phrase, eine Liste von Aktionen, eine Antwort. Im Tab Befehle unter
+**Routinen** auf **Routine hinzufügen** klicken:
 
-| Spalte | Beispiel |
-|---|---|
-| **Name** | `Gute Nacht` |
-| **Phrasen** | `gute nacht, ich gehe schlafen` — mit Komma getrennt |
-| **Aktionen (JSON)** | `[{"setState":{"id":"hm-rpc.0.ABC.1.STATE","value":false}},{"say":"Schlaf gut"}]` |
-| **Antwort** | `Gute Nacht!` (leer = nichts sagen) |
+- **Wenn ich sage**: die Phrasen, mit Komma getrennt (`gute nacht, ich gehe schlafen`).
+- **Dann**: beliebig viele Aktionen, sie laufen der Reihe nach:
+  - **State setzen**: den State auswählen und den Wert angeben. Das Feld richtet sich nach dem State: Ein/Aus, eine
+    Liste, eine Zahl mit Grenzen und Einheit oder Text. Mit einem eigenen State (`0_userdata.0.…`) startest du auch ein
+    Skript.
+  - **Befehl ausführen**: ein Satz, der so abläuft, als hättest du ihn gesagt (`Rollos auf 30 %`, `Wie wird das
+    Wetter?`), durch alle Stufen vom Regelwerk bis zum Cloud-Modell. Ein Befehl startet keine andere Routine.
+  - **Etwas ansagen**: ein Text, dort, wo die Phrase gesagt wurde, oder in einem anderen Raum.
+- **Antwort**: was der Assistent am Ende sagt. Leer: die Antworten der Befehle, sonst nichts. Mit „Schaltbefehle mit
+  einem Ton bestätigen“ ertönt statt des Schweigens ein Ton, wenn alles geklappt hat.
+
+Der Knopf **JSON** zeigt dieselben Aktionen als Text:
+`[{"setState":{"id":"hm-rpc.0.ABC.1.STATE","value":false}},{"command":"Rollos zu"},{"say":"Schlaf gut","room":"Bad"}]`.
+
+States setzen und Geräte steuern braucht „States schreiben erlauben“ im Tab Geräte.
 
 Die Phrase wird irgendwo im Satz erkannt ("mach mal gute nacht bitte"), Groß-/Kleinschreibung,
 Satzzeichen und Umlaute sind egal (`Büro` = `buero`). Es zählen nur ganze Wörter, eine Routine auf
@@ -413,9 +422,8 @@ Phrase.
 
 Routinen werden **vor** der Offline-Regel-Engine und vor dem LLM geprüft. Genau das ist der Zweck: bei
 "Gute Nacht, und das Licht noch aus" würde die Regel-Engine "Licht" finden und nur diese Hälfte machen,
-und das LLM würde eine Runde kosten für eine Entscheidung, die schon getroffen ist. Die Aktionen haben
-dieselbe Form wie bei einem Trigger — eine Routine ist also ein Trigger, dessen Bedingung eine Phrase ist,
-inklusive `{"say":…,"room":…}`, um irgendwo etwas zu sagen.
+und das LLM würde eine Runde kosten für eine Entscheidung, die schon getroffen ist. Im JSON haben die Aktionen
+dieselbe Form wie bei einem Trigger; nur `command` gibt es allein bei Routinen.
 
 ---
 

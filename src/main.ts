@@ -842,6 +842,11 @@ class Assistant extends Adapter {
         freeTalk: boolean;
         /** A question on its own (`ask` with `once`): no earlier turns go along, and it is kept for no later one. */
         once: boolean;
+        /**
+         * Set while a routine runs a command of its own: it starts no other routine, and the beep of a switch command
+         * is only noted (`beep`), so the routine beeps once at its end and not after every command.
+         */
+        routine?: { beep: boolean };
     }>();
     /** The table `wakeWordLanguages`: language and purpose per wake word; read once, the settings restart the adapter. */
     private wakeProfiles: Map<string, WakeWordProfile> | null = null;
@@ -5596,16 +5601,20 @@ class Assistant extends Adapter {
     private async answerLocally(question: string, source: string): Promise<string | null> {
         // A routine is a macro the user wrote down, so it wins over everything that interprets: the NLU
         // would find "Licht" in "Gute Nacht, Licht aus" and do half of it, and the LLM would cost a
-        // round-trip for a decision that has already been made.
-        const routine = matchRoutine(question, this.routines);
+        // round-trip for a decision that has already been made. A command inside a routine starts none: one
+        // whose command contains its own phrase would never end.
+        const inRoutine = !!this.requestOrigin.getStore()?.routine;
+        const routine = inRoutine ? null : matchRoutine(question, this.routines);
         if (routine) {
             this.log.info(`Routine '${routine.name}' triggered (source='${source}').`);
             this.journal?.note({ tier: 'routine', detail: routine.name });
             this.journal?.step({ stage: 'routine', title: `Routine "${routine.name}" matched`, data: routine });
-            await this.runRoutine(routine, source);
-            return routine.reply;
+            const answer = await this.runRoutine(routine, source);
+            // its commands noted the tiers that ran them; the request was answered by the routine
+            this.journal?.note({ tier: 'routine', detail: routine.name });
+            return answer;
         }
-        if (this.routines.length) {
+        if (this.routines.length && !inRoutine) {
             this.journal?.step({
                 stage: 'routine',
                 title: `No routine matched (${this.routines.length} configured)`,
@@ -8214,6 +8223,11 @@ class Assistant extends Adapter {
         if (!target) {
             return false; // chat/telegram/unknown origin: there is no speaker to beep on
         }
+        const routine = this.requestOrigin.getStore()?.routine;
+        if (routine) {
+            routine.beep = true; // the routine beeps once at its end
+            return true;
+        }
         const { pcm, sampleRate } = confirmationTone();
         // Priority: this is the answer to something the user just asked for, not an unsolicited noise.
         const delivered = await this.deliverPcm(pcm, sampleRate, target, true);
@@ -10361,12 +10375,15 @@ class Assistant extends Adapter {
         }
     }
 
-    /** Speak a trigger's `say` and/or write its `setState` — shared by the actions and the response rules. */
+    /**
+     * Speak a trigger's `say` and/or write its `setState` — shared by the actions and the response rules. Returns why
+     * the state was not written ('' = all done); that is logged already.
+     */
     private async runTriggerAction(
         def: TriggerDef,
         action: TriggerAction | TriggerResponseRule,
         fallbackTarget: string | null = null,
-    ): Promise<void> {
+    ): Promise<string> {
         const say = (action.say || '').trim();
         if (say) {
             const room = 'room' in action ? action.room : def.room;
@@ -10382,7 +10399,7 @@ class Assistant extends Adapter {
                 this.log.warn(
                     `trigger '${def.id}': not writing ${write.id} — device control is disabled in the settings`,
                 );
-                return;
+                return `${write.id} not written: device control is disabled in the settings`;
             }
             try {
                 await this.setForeignStateAsync(write.id, { val: write.value, ack: false });
@@ -10390,28 +10407,52 @@ class Assistant extends Adapter {
                 this.log.info(`trigger '${def.id}': ${write.id} = ${JSON.stringify(write.value)}`);
             } catch (e) {
                 this.log.warn(`trigger '${def.id}': cannot write ${write.id}: ${(e as Error).message}`);
+                return `cannot write ${write.id}: ${(e as Error).message}`;
             }
         }
+        return '';
     }
 
     /**
-     * Run a routine's actions. They are {@link TriggerAction}s, so this borrows the trigger executor — a
-     * routine really is a trigger whose condition is a spoken phrase. A failing action is logged and the
-     * rest still runs: most of a "good night" is better than none of it.
+     * Run a routine's actions and return what to answer. They are {@link TriggerAction}s, so this borrows the
+     * trigger executor — a routine really is a trigger whose condition is a spoken phrase — plus the commands in
+     * words. A failing action is logged and the rest still runs: most of a "good night" is better than none of it.
+     *
+     * The answer is the reply the user wrote down, else what the commands answered; when there is nothing to say and
+     * every action worked, [[DONE]] = the confirmation tone (if enabled, see {@link answerTracked}).
      */
-    private async runRoutine(routine: Routine, source: string): Promise<void> {
+    private async runRoutine(routine: Routine, source: string): Promise<string> {
         const origin = this.announceTargetForSource(source);
+        const run = { beep: false };
+        const answers: string[] = [];
+        let failed = false;
+        let spoken = false;
         for (const [i, action] of routine.actions.entries()) {
             const start = Date.now();
             try {
-                await this.runTriggerAction({ id: `routine:${routine.name}`, when: [] }, action, origin);
+                if (action.command) {
+                    const answer = await this.runRoutineCommand(action.command, source, run);
+                    if (answer) {
+                        answers.push(answer);
+                    }
+                }
+                const problem = await this.runTriggerAction(
+                    { id: `routine:${routine.name}`, when: [] },
+                    action,
+                    origin,
+                );
+                failed ||= !!problem;
+                spoken ||= !!action.say;
+                run.beep ||= !!action.setState;
                 this.journal?.step({
                     stage: 'routine',
-                    title: `Routine action ${i + 1}/${routine.actions.length}`,
+                    level: problem ? 'warn' : undefined,
+                    title: `Routine action ${i + 1}/${routine.actions.length}${problem ? `: ${problem}` : ''}`,
                     ms: Date.now() - start,
                     data: action,
                 });
             } catch (e) {
+                failed = true;
                 this.log.warn(`Routine '${routine.name}': an action failed — ${(e as Error).message}`);
                 this.journal?.step({
                     stage: 'routine',
@@ -10422,6 +10463,39 @@ class Assistant extends Adapter {
                 });
             }
         }
+        if (routine.reply) {
+            // a question a command asked back is not heard, so the next utterance is no answer to it
+            this.smartT2c?.forget(source);
+            return routine.reply;
+        }
+        if (answers.length) {
+            return answers.join(' ');
+        }
+        const tone = !!(this.config.confirmWithTone && this.config.voiceEnabled);
+        return tone && run.beep && !failed && !spoken ? '[[DONE]]' : '';
+    }
+
+    /**
+     * Run a command of a routine as if it had been said, through every tier but the routines. Returns its answer, ''
+     * when a beep is enough (noted in `run`).
+     */
+    private async runRoutineCommand(command: string, source: string, run: { beep: boolean }): Promise<string> {
+        const store = this.requestOrigin.getStore();
+        if (!store) {
+            return '';
+        }
+        // "Which room?" of the command before: this one is no answer to it
+        this.smartT2c?.forget(source);
+        this.journal?.step({ stage: 'routine', title: `Routine command: "${command}"` });
+        // the pictures belong to the phrase, not to its commands
+        const raw = await this.requestOrigin.run({ ...store, attachments: NO_ATTACHMENTS, routine: run }, () =>
+            this.produceAnswer(command, [], source),
+        );
+        const answer = raw.replace(/\s*\[\[DONE\]\]\s*/gi, ' ').trim();
+        if (!answer && /\[\[DONE\]\]/i.test(raw)) {
+            run.beep = true;
+        }
+        return answer;
     }
 
     /** A trigger's text, optionally reworded by the LLM so a recurring announcement doesn't sound canned. */

@@ -44,6 +44,41 @@ test('parseRoutineRows parses the action JSON and skips what cannot work', () =>
     assert.match(warnings.join(' '), /nothing to do/);
 });
 
+test('parseRoutineRows takes commands and leaves out what the editor has not finished', () => {
+    const warnings = [];
+    const [movie, ...rest] = parseRoutineRows(
+        [
+            {
+                name: 'Movie',
+                phrases: 'Filmabend',
+                actions: JSON.stringify([
+                    { command: 'Licht im Salon aus' },
+                    { setState: { id: 'x.scene', value: 0 } },
+                    { setState: { id: 'x.off', value: false } },
+                    { setState: { id: 'x.noValue' } },
+                    { setState: { id: '', value: true } },
+                    { command: '' },
+                    { say: '' },
+                    { say: 'Viel Spass', setState: { id: 'x.half' } },
+                    null,
+                ]),
+            },
+            { name: 'Unfinished', phrases: 'fertig', actions: '[{"setState":{"id":"x.noValue"}}]' },
+        ],
+        { warn: m => warnings.push(m) },
+    );
+    assert.deepEqual(rest, []);
+    assert.deepEqual(movie.actions, [
+        { command: 'Licht im Salon aus' },
+        { setState: { id: 'x.scene', value: 0 } },
+        { setState: { id: 'x.off', value: false } },
+        { say: 'Viel Spass' },
+    ]);
+    assert.match(warnings[0], /'Movie': no value for the state x\.noValue/);
+    assert.match(warnings[1], /'Movie': an action without a state/);
+    assert.match(warnings.at(-1), /'Unfinished': nothing to do/);
+});
+
 test('a phrase anywhere in the utterance triggers the routine', () => {
     const routines = parseRoutineRows([{ name: 'Night', phrases: 'Gute Nacht', actions: '[{"say":"x"}]' }]);
     assert.equal(matchRoutine('Gute Nacht', routines)?.name, 'Night');
