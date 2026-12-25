@@ -543,7 +543,11 @@ speech recognition/synthesis available; **it does not open any network port**. T
 - **Voice language** — used for STT and the spoken reply.
 - **Speech-to-text provider** — OpenAI, OpenRouter, Azure, AWS, **Vosk** (local, offline) or **ai-parakeet**
   (local, offline, an adapter of its own).
-- **Text-to-speech provider** — OpenAI, OpenRouter, Azure, AWS, or **Piper** (local, offline).
+- **Text-to-speech provider** — OpenAI, OpenRouter, Azure, AWS, **Piper** (local, offline) or **ioBroker.voice**
+  (local, offline, an adapter of its own). ioBroker.voice speaks with **Supertonic 3**, which sounds more natural than
+  Piper: `supertonic:F1` to `F5` (female) and `M1` to `M5` (male), each in 31 languages. It needs a version of
+  ioBroker.voice with Supertonic 3 and a fast CPU (Raspberry Pi 5 or better) on the host of that instance; the model
+  (139 MB) is downloaded on first use. Its Piper voices can be chosen too.
 - Provider keys (separate from the LLM key; a *Speech credential mode* mirrors manual/manager). Voices and
   local models load into dropdowns.
 - **Voice per answer language** — an answer in another language than the satellites listen in is spoken in its own

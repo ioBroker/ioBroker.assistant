@@ -10,12 +10,15 @@ import { AwsStt, AwsTts, listPollyVoices, type AwsCreds } from './aws';
 import { VoskStt, listVoskModels } from './vosk';
 import { ParakeetStt, type MessageSender } from './parakeet';
 import { PiperTts, listPiperVoices } from './piper';
+import { DEFAULT_VOICE_ADAPTER_VOICE, VoiceAdapterTts, listVoiceAdapterVoices } from './voiceAdapter';
 import {
     OpenRouterStt,
     OpenRouterTts,
     listOpenRouterSpeechModels,
     voicesForLanguage,
     DEFAULT_OPENROUTER_TTS_MODEL,
+    TTS_STALL_ALONE_MS,
+    TTS_STALL_MS,
     type AudioDecoder,
 } from './openrouter';
 import * as path from 'node:path';
@@ -26,7 +29,8 @@ import { isoToLocale } from './lang';
 import { LanguageTts, SttPerLanguage, VoicePerLanguage, type LanguageVoice, type SttChoice } from './speechLanguage';
 import type { VoiceLogger } from './download';
 
-export type SpeechProvider = 'openai' | 'openrouter' | 'azure' | 'aws' | 'vosk' | 'parakeet' | 'piper';
+/** `parakeet` = the speech recognition of ioBroker.voice, `voice` = its speech output */
+export type SpeechProvider = 'openai' | 'openrouter' | 'azure' | 'aws' | 'vosk' | 'parakeet' | 'piper' | 'voice';
 
 /** All speech credentials, resolved from config (or the central credential store). */
 export interface VoiceCredentials {
@@ -44,6 +48,7 @@ export interface VoiceNames {
     aws: string; // e.g. Vicki
     piper: string; // e.g. de_DE-thorsten-medium
     openrouter: string; // depends on the model, e.g. Kore, george
+    voice?: string; // of ioBroker.voice, e.g. supertonic:F1, de_DE-thorsten-low
 }
 
 /** Everything the factory needs to build any engine. */
@@ -93,9 +98,9 @@ export interface EngineContext {
     sttByLanguage?: Record<string, SttChoice>;
     /** Language the answering tier reported for exactly this text (pi-agent `language`); absent → by its letters. */
     reportedLanguage?: (text: string) => string | undefined;
-    /** Instance of ioBroker.voice for the provider `parakeet`, e.g. 'voice.0'. */
+    /** Instance of ioBroker.voice for the providers `parakeet` and `voice`, e.g. 'voice.0'. */
     parakeetInstance?: string;
-    /** Message bus to other instances (voice); absent → `parakeet` cannot be used. */
+    /** Message bus to other instances (voice); absent → `parakeet` and `voice` cannot be used. */
     sendMessage?: MessageSender;
 }
 
@@ -185,6 +190,8 @@ function buildSttEngine(provider: SpeechProvider, ctx: EngineContext): SttEngine
             return new OpenRouterStt(ctx.creds.openrouterKey, ctx.openrouterSttModel);
         case 'piper':
             throw new Error('Piper is a text-to-speech engine, not speech-to-text');
+        case 'voice':
+            throw new Error("The speech recognition of ioBroker.voice is the provider 'parakeet'");
         default:
             if (ctx.sttBaseUrl?.trim()) {
                 return new OpenAiStt(ctx.sttServerKey || '', ctx.sttModel || undefined, ctx.sttBaseUrl);
@@ -292,10 +299,12 @@ function cachedTts(provider: SpeechProvider, ctx: EngineContext): TtsEngine {
               ? ctx.voices.aws
               : provider === 'piper'
                 ? ctx.voices.piper
-                : provider === 'openrouter'
-                  ? `${ctx.openrouterTtsModel || DEFAULT_OPENROUTER_TTS_MODEL}-${ctx.voices.openrouter}`
-                  : // the model too: another model must not serve the audio of the old one
-                    `${ctx.ttsModel ? `${ctx.ttsModel}-` : ''}${ctx.voices.openai}`;
+                : provider === 'voice'
+                  ? ctx.voices.voice || DEFAULT_VOICE_ADAPTER_VOICE
+                  : provider === 'openrouter'
+                    ? `${ctx.openrouterTtsModel || DEFAULT_OPENROUTER_TTS_MODEL}-${ctx.voices.openrouter}`
+                    : // the model too: another model must not serve the audio of the old one
+                      `${ctx.ttsModel ? `${ctx.ttsModel}-` : ''}${ctx.voices.openai}`;
     const dir = path.join(ctx.dataDir, 'ttscache', `${provider}-${(voice || 'default').replace(/[^\w.-]/g, '_')}`);
     const model =
         provider === 'openrouter'
@@ -308,7 +317,7 @@ function cachedTts(provider: SpeechProvider, ctx: EngineContext): TtsEngine {
         dir,
         log: ctx.log,
         maxChars: ctx.ttsMaxChars,
-        by: { provider, voice: key ? ctx.voices[key] : '', model },
+        by: { provider, voice: provider === 'voice' ? voice : key ? ctx.voices[key] : '', model },
     });
 }
 
@@ -322,10 +331,15 @@ function buildTtsEngine(provider: SpeechProvider, ctx: EngineContext): TtsEngine
             return new AwsTts(ctx.creds.aws, ctx.voices.aws, ctx.language);
         case 'piper':
             return new PiperTts(ctx.dataDir, ctx.voices.piper, ctx.log);
+        case 'voice':
+            if (!ctx.sendMessage) {
+                throw new Error('The speech output of ioBroker.voice is not available here');
+            }
+            return new VoiceAdapterTts((ctx.parakeetInstance || '').trim(), ctx.voices.voice || '', ctx.sendMessage);
         case 'vosk':
             throw new Error('Vosk is a speech-to-text engine, not text-to-speech');
         case 'parakeet':
-            throw new Error('Parakeet is a speech-to-text engine, not text-to-speech');
+            throw new Error("Parakeet is a speech-to-text engine, not text-to-speech (that is 'voice')");
         case 'openrouter':
             requireOpenRouter(ctx.creds);
             return new OpenRouterTts(
@@ -333,6 +347,9 @@ function buildTtsEngine(provider: SpeechProvider, ctx: EngineContext): TtsEngine
                 ctx.openrouterTtsModel,
                 ctx.voices.openrouter,
                 ctx.decodeAudio,
+                undefined,
+                // quickly on to the fallback, if there is one behind it
+                ctx.ttsFallback && ctx.ttsFallback !== 'openrouter' ? TTS_STALL_MS : TTS_STALL_ALONE_MS,
             );
         default:
             requireOpenAi(ctx.creds);
@@ -358,6 +375,10 @@ export async function listVoices(provider: SpeechProvider, ctx: EngineContext, l
             return listPollyVoices(ctx.creds.aws, isoToLocale(language));
         case 'piper':
             return listPiperVoices();
+        case 'voice':
+            return ctx.parakeetInstance && ctx.sendMessage
+                ? listVoiceAdapterVoices(ctx.parakeetInstance, ctx.sendMessage)
+                : [];
         case 'openrouter': {
             // public list, no key needed: the voices of the chosen model
             const model = ctx.openrouterTtsModel || DEFAULT_OPENROUTER_TTS_MODEL;

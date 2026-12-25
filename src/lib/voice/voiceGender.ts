@@ -168,7 +168,12 @@ export function knownVoiceGender(provider: string, voice: string, model = ''): V
     if (provider === 'openai') {
         return OPENAI[low] || '';
     }
-    if (provider === 'piper') {
+    // ioBroker.voice: `supertonic:F1` … `supertonic:M5`, else one of its Piper voices
+    const supertonic = provider === 'voice' && /^supertonic:([fm])\d$/.exec(low);
+    if (supertonic) {
+        return supertonic[1] === 'f' ? F : M;
+    }
+    if (provider === 'piper' || provider === 'voice') {
         // <locale>-<speaker>-<quality>
         const speaker = low.split('-').slice(1, -1).join('-');
         return PIPER[speaker] || genderOfWords(speaker);

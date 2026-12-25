@@ -79,6 +79,7 @@ const TTS_PROVIDERS: { value: string; label: string }[] = [
     { value: 'azure', label: 'Azure Speech' },
     { value: 'aws', label: 'AWS Polly' },
     { value: 'piper', label: 'Piper (local)' },
+    { value: 'voice', label: 'ioBroker.voice (local adapter)' },
 ];
 
 /** The field of the voice and its label on the tab "Voice", per TTS provider. */
@@ -88,6 +89,7 @@ const VOICE_FIELDS: Record<string, { field: string; label: string }> = {
     azure: { field: 'azureVoice', label: 'Azure voice (optional)' },
     aws: { field: 'awsVoice', label: 'AWS Polly voice (optional)' },
     piper: { field: 'piperVoice', label: 'Piper voice (optional)' },
+    voice: { field: 'voiceAdapterVoice', label: 'Voice of ioBroker.voice (optional)' },
 };
 
 /** The model field of the provider, where it has one. */
@@ -316,7 +318,12 @@ export default class FlowComponent extends ConfigGeneric<ConfigGenericProps, Flo
 
     private get voicesKey(): string {
         const f = this.form;
-        return [this.ttsProvider, f.voiceLanguage || '', f.openrouterTtsModel || ''].join('|');
+        return [
+            this.ttsProvider,
+            f.voiceLanguage || '',
+            f.openrouterTtsModel || '',
+            this.ttsProvider === 'voice' ? f.parakeetInstance || '' : '',
+        ].join('|');
     }
 
     /** The voices of the TTS provider; the adapter asks it with the saved keys (secrets never reach the browser). */
@@ -329,6 +336,9 @@ export default class FlowComponent extends ConfigGeneric<ConfigGenericProps, Flo
             const message: Record<string, string> = { ttsProvider: this.ttsProvider, language: f.voiceLanguage || '' };
             if (f.openrouterTtsModel) {
                 message.openrouterTtsModel = f.openrouterTtsModel;
+            }
+            if (f.parakeetInstance) {
+                message.parakeetInstance = f.parakeetInstance;
             }
             const res = await this.props.oContext.socket.sendTo(this.instanceId, 'getVoices', message);
             voices = Array.isArray(res) ? (res as unknown[]).map(String) : [];
@@ -627,6 +637,35 @@ export default class FlowComponent extends ConfigGeneric<ConfigGenericProps, Flo
         );
     }
 
+    /** What is wrong with the chosen instance of ioBroker.voice, '' = nothing. */
+    private voiceInstanceWarning(): string {
+        const instance = bareInstance(this.form.parakeetInstance);
+        if (!instance) {
+            return t('No ioBroker.voice instance chosen');
+        }
+        const { voiceInstances } = this.state;
+        return voiceInstances && !voiceInstances.find(i => i.id === instance)?.alive
+            ? t('%s is not running', instance)
+            : '';
+    }
+
+    /** The instance of ioBroker.voice, for the speech recognition and the speech output. */
+    private renderVoiceInstance(): React.JSX.Element {
+        return (
+            <>
+                {this.renderInstanceSelect(
+                    I18n.t('ioBroker.voice instance'),
+                    bareInstance(this.form.parakeetInstance),
+                    this.state.voiceInstances,
+                    id => this.set({ parakeetInstance: id }),
+                )}
+                {this.state.voiceInstances && !this.state.voiceInstances.length
+                    ? this.renderInstallButton('voice', 'parakeetInstance', 'ioBroker.voice')
+                    : null}
+            </>
+        );
+    }
+
     private renderSttStep(index: number): React.JSX.Element {
         const f = this.form;
         const on = !!f.voiceEnabled;
@@ -634,18 +673,7 @@ export default class FlowComponent extends ConfigGeneric<ConfigGenericProps, Flo
         const model = STT_MODEL_FIELDS[provider] ? f[STT_MODEL_FIELDS[provider].field] : '';
         const wakeLanguages = Array.isArray(f.wakeWordLanguages) ? f.wakeWordLanguages.length : 0;
         const usesVoice = provider === 'parakeet' || f.sttFallback === 'parakeet';
-        const voiceInstance = bareInstance(f.parakeetInstance);
-        let warning = '';
-        if (on && usesVoice && !voiceInstance) {
-            warning = t('No ioBroker.voice instance chosen');
-        } else if (
-            on &&
-            usesVoice &&
-            this.state.voiceInstances &&
-            !this.state.voiceInstances.find(i => i.id === voiceInstance)?.alive
-        ) {
-            warning = t('%s is not running', voiceInstance);
-        }
+        const warning = on && usesVoice ? this.voiceInstanceWarning() : '';
         return this.renderStep(
             'stt',
             index,
@@ -703,6 +731,7 @@ export default class FlowComponent extends ConfigGeneric<ConfigGenericProps, Flo
                 this.line(t('Off: answers as text'))
             ),
             on ? this.duration('tts') : null,
+            on && (provider === 'voice' || f.ttsFallback === 'voice') ? this.voiceInstanceWarning() : '',
         );
     }
 
@@ -1073,19 +1102,7 @@ export default class FlowComponent extends ConfigGeneric<ConfigGenericProps, Flo
                         'Used when the provider above fails (outage, expired key, empty quota) or returns no text for speech. A local engine keeps voice working without the internet.',
                     ),
                 )}
-                {usesVoice ? (
-                    <>
-                        {this.renderInstanceSelect(
-                            I18n.t('ioBroker.voice instance'),
-                            bareInstance(f.parakeetInstance),
-                            this.state.voiceInstances,
-                            id => this.set({ parakeetInstance: id }),
-                        )}
-                        {this.state.voiceInstances && !this.state.voiceInstances.length
-                            ? this.renderInstallButton('voice', 'parakeetInstance', 'ioBroker.voice')
-                            : null}
-                    </>
-                ) : null}
+                {usesVoice ? this.renderVoiceInstance() : null}
             </>
         );
     }
@@ -1120,6 +1137,7 @@ export default class FlowComponent extends ConfigGeneric<ConfigGenericProps, Flo
                     this.providerOptions(TTS_PROVIDERS),
                     v => this.set({ ttsProvider: v }),
                 )}
+                {provider === 'voice' || f.ttsFallback === 'voice' ? this.renderVoiceInstance() : null}
                 {model ? this.renderText(I18n.t(model.label), model.field, t('empty = automatic')) : null}
                 {voiceField && voices?.length
                     ? this.renderSelect(

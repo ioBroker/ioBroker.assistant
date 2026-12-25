@@ -26,6 +26,17 @@ export const DEFAULT_OPENROUTER_TTS_MODEL = 'elevenlabs/eleven-flash-v2.5';
 /** Rate of the PCM OpenRouter returns when the content type does not say otherwise */
 const PCM_RATE = 24000;
 
+/**
+ * Text-to-speech without any new data for this long is given up, so that the fallback speaks: the OpenAI client itself
+ * waits 10 minutes, and a line that is down often hangs instead of failing. Without a fallback the other choice is
+ * silence, so a slow answer gets more time.
+ */
+export const TTS_STALL_MS = 10_000;
+export const TTS_STALL_ALONE_MS = 60_000;
+/** Some models send nothing until all is computed: more time for each character above this length */
+const TTS_LONG_TEXT = 200;
+const TTS_STALL_PER_CHAR_MS = 15;
+
 /** Vendors whose speech models only return mp3 (they answer `pcm` with a 400) */
 const MP3_ONLY = ['minimax/'];
 
@@ -41,6 +52,35 @@ export interface OpenRouterSpeechModel {
     name: string;
     /** Voices of a text-to-speech model, empty when the model names none */
     voices: string[];
+}
+
+/**
+ * Run a request that is given up when nothing arrives for `ms`.
+ *
+ * @param ms the limit; each call of `alive` starts it again
+ * @param request the request, with the signal that ends it
+ */
+async function withStallLimit<T>(
+    ms: number,
+    request: (signal: AbortSignal, alive: () => void) => Promise<T>,
+): Promise<T> {
+    const controller = new AbortController();
+    let timer: NodeJS.Timeout | undefined;
+    try {
+        return await new Promise<T>((resolve, reject) => {
+            const alive = (): void => {
+                clearTimeout(timer);
+                timer = setTimeout(() => {
+                    reject(new Error(`OpenRouter sent no audio for ${Math.round(ms / 1000)} s`));
+                    controller.abort();
+                }, ms);
+            };
+            alive();
+            request(controller.signal, alive).then(resolve, reject);
+        });
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 function client(apiKey: string): OpenAI {
@@ -158,6 +198,7 @@ export class OpenRouterTts implements TtsEngine {
     private readonly voice: string;
     private readonly decode?: AudioDecoder;
     private readonly fetchImpl?: typeof fetch;
+    private readonly stallMs: number;
 
     /**
      * @param apiKey OpenRouter key
@@ -165,13 +206,22 @@ export class OpenRouterTts implements TtsEngine {
      * @param voice voice of the model ('' = the first voice of the model for the language)
      * @param decode decoder for the models that only return mp3
      * @param fetchImpl fetch for the model list (tests)
+     * @param stallMs give up after this time without data (for a short text)
      */
-    constructor(apiKey: string, model = '', voice = '', decode?: AudioDecoder, fetchImpl?: typeof fetch) {
+    constructor(
+        apiKey: string,
+        model = '',
+        voice = '',
+        decode?: AudioDecoder,
+        fetchImpl?: typeof fetch,
+        stallMs = TTS_STALL_ALONE_MS,
+    ) {
         this.client = client(apiKey);
         this.model = model || DEFAULT_OPENROUTER_TTS_MODEL;
         this.voice = voice;
         this.decode = decode;
         this.fetchImpl = fetchImpl;
+        this.stallMs = stallMs;
     }
 
     /** The configured voice, or the first one the model offers for the language — most models need a voice */
@@ -198,16 +248,28 @@ export class OpenRouterTts implements TtsEngine {
         if (mp3 && !this.decode) {
             throw new Error(`${this.model} only returns mp3, which needs ffmpeg`);
         }
-        const voice = await this.voiceFor(lang);
-        const res = await this.client.audio.speech.create({
-            model: this.model,
-            input: text,
-            // `voice` is required by the OpenAI types; an empty one is left out (a model with a default voice)
-            ...(voice ? { voice } : {}),
-            response_format: mp3 ? 'mp3' : 'pcm',
-        } as OpenAI.Audio.SpeechCreateParams);
-        const audio = Buffer.from(await res.arrayBuffer());
-        const result = mp3 ? await this.decode!(audio) : pcmFromResponse(audio, res.headers.get('content-type') || '');
+        const limit = this.stallMs + Math.max(0, text.length - TTS_LONG_TEXT) * TTS_STALL_PER_CHAR_MS;
+        const { audio, contentType, voice } = await withStallLimit(limit, async (signal, alive) => {
+            const voice = await this.voiceFor(lang);
+            const res = await this.client.audio.speech.create(
+                {
+                    model: this.model,
+                    input: text,
+                    // `voice` is required by the OpenAI types; an empty one is left out (a model with a default voice)
+                    ...(voice ? { voice } : {}),
+                    response_format: mp3 ? 'mp3' : 'pcm',
+                } as OpenAI.Audio.SpeechCreateParams,
+                { signal },
+            );
+            const chunks: Uint8Array[] = [];
+            const reader = (res.body as ReadableStream<Uint8Array> | null)?.getReader();
+            for (let part = await reader?.read(); part && !part.done; part = await reader?.read()) {
+                alive();
+                chunks.push(part.value);
+            }
+            return { audio: Buffer.concat(chunks), contentType: res.headers.get('content-type') || '', voice };
+        });
+        const result = mp3 ? await this.decode!(audio) : pcmFromResponse(audio, contentType);
         // the voice really asked for: without one set, the first of the model for the language
         return { ...result, spokenBy: { provider: 'openrouter', model: this.model, voice, language: lang } };
     }

@@ -316,6 +316,7 @@
     "voskModel": "",
     "parakeetInstance": "",
     "piperVoice": "",
+    "voiceAdapterVoice": "",
     "ttsVoices": [],
     "voiceCredentialType": "manual",
     "voiceCredentialId": "",

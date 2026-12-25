@@ -145,6 +145,102 @@ test('TTS: an mp3-only model asks for mp3 and decodes it; without a decoder it s
     }
 });
 
+/** An answer whose audio comes in parts, `gapMs` apart; `hang` = it never ends */
+function slowAudio(parts, gapMs, hang) {
+    let timer;
+    const body = new ReadableStream({
+        start(controller) {
+            let sent = 0;
+            timer = setInterval(() => {
+                if (sent < parts) {
+                    sent++;
+                    controller.enqueue(new Uint8Array(100));
+                } else if (!hang) {
+                    clearInterval(timer);
+                    controller.close();
+                }
+            }, gapMs);
+        },
+        cancel: () => clearInterval(timer),
+    });
+    return {
+        response: new Response(body, { headers: { 'content-type': 'audio/pcm' } }),
+        stop: () => clearInterval(timer),
+    };
+}
+
+test('TTS: a request without an answer is given up and ended, once', async () => {
+    let aborted = 0;
+    const net = fakeNetwork(
+        (_url, init) =>
+            new Promise((_, reject) =>
+                init.signal.addEventListener('abort', () => {
+                    aborted++;
+                    reject(new DOMException('aborted', 'AbortError'));
+                }),
+            ),
+    );
+    try {
+        const started = Date.now();
+        const tts = new OpenRouterTts('k', '', 'Kore', undefined, undefined, 100);
+        await assert.rejects(tts.synthesize('Hallo', 'de'), /sent no audio for/);
+        assert.ok(Date.now() - started < 1000);
+        await new Promise(resolve => setTimeout(resolve, 50));
+        assert.equal(aborted, 1);
+        assert.equal(net.requests.length, 1, 'no second try');
+    } finally {
+        net.restore();
+    }
+});
+
+test('TTS: audio that keeps coming may take longer than the limit, one that stops in the middle is given up', async () => {
+    let audio = slowAudio(6, 60, false);
+    const net = fakeNetwork(() => audio.response);
+    try {
+        const tts = new OpenRouterTts('k', '', 'Kore', undefined, undefined, 200);
+        assert.equal((await tts.synthesize('Hallo', 'de')).pcm.length, 600);
+        audio = slowAudio(2, 20, true);
+        await assert.rejects(tts.synthesize('Hallo', 'de'), /sent no audio for/);
+    } finally {
+        audio.stop();
+        net.restore();
+    }
+});
+
+test('factory: the short limit only with another engine behind it', () => {
+    const log = { debug() {}, info() {}, warn() {}, error() {} };
+    const ctx = { creds: { openrouterKey: 'k' }, voices: {}, dataDir: require('node:os').tmpdir(), log };
+    const limit = ttsFallback => {
+        const engine = createTtsEngine('openrouter', {
+            ...ctx,
+            ttsFallback,
+            sendMessage: async () => ({}),
+            parakeetInstance: 'voice.0',
+        });
+        // the engine is wrapped (language, fallback, cache): look for the one with the limit
+        const seen = new Set();
+        const find = value => {
+            if (!value || typeof value !== 'object' || seen.has(value)) {
+                return undefined;
+            }
+            seen.add(value);
+            if (value instanceof OpenRouterTts) {
+                return value.stallMs;
+            }
+            for (const child of Object.values(value)) {
+                const found = find(child);
+                if (found) {
+                    return found;
+                }
+            }
+            return undefined;
+        };
+        return find(engine);
+    };
+    assert.equal(limit('voice'), 10_000);
+    assert.equal(limit(''), 60_000);
+});
+
 test('STT: WAV upload with model and language, the text trimmed', async () => {
     const net = fakeNetwork(() => Response.json({ text: ' Licht an \n' }));
     try {

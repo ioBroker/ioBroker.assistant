@@ -19,6 +19,27 @@ Langfristig sollen auch TTS/STT-Engines, Satelliten-Audio und Wake-Word hier hin
 Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`).
 
 **Fertig:**
+- **Supertonic 3 als Sprachausgabe** (Nutzerwunsch 2026-12-24: „Und baue Supertonic 3 ein“; Branch `feat/voice-supertonic`, live auf vitanova seit 2026-12-25; voice.0 läuft auf dem **Host `frigate`** (vermutlich Pi 5, Last ~6,5 durch Frigate), dort seit
+  2026-12-25 mit Supertonic, dort `supertonicSteps` 3; der Assistant spricht mit OpenRouter, Reserve `voice` mit
+  `supertonic:F1`, per sendTo `tts` geprüft: ru 4,5 s mit Laden, de 1,8 s). Die
+  Synthese liegt in **ioBroker.voice** (PR ioBroker/ioBroker.voice#27, nicht released): ohne sherpa-onnx,
+  direkt mit dessen `onnxruntime-node` in einem eigenen Kindprozess (`src/supertonic.ts`, Verwaltung
+  `src/lib/supertonicTts.ts`), INT8-Modell 139 MB von Hugging Face (`csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-…`,
+  Revision und SHA-256 gepinnt), Stimmen `supertonic:F1`…`F5`, `M1`…`M5`, je 31 Sprachen, 44,1 kHz; `synthesize` nimmt
+  zusätzlich `language` und `steps`, `piperVoices` listet beide Arten, `downloadPiperVoice` lädt auch Supertonic.
+  Reiter Sprachausgabe dort hat „Stimme testen“ = Web-Komponente
+  `admin/webcomponents/voice-tts.js` (nimmt Stimme und Schritte aus dem ungespeicherten Formular). Modell-Lizenz OpenRAIL-M (Nutzungsbeschränkungen, deshalb nur Download, steht in dessen README). **Hier:** Anbieter
+  `voice` (auch Reserve) = `src/lib/voice/voiceAdapter.ts` `VoiceAdapterTts` über `sendTo(<parakeetInstance>, …)`,
+  Texte in Teilen ≤ 500 Zeichen, WAV → PCM, ohne Stimme fest `supertonic:F1` (nicht der Standard von voice, wegen Cache
+  und Geschlecht), Config `voiceAdapterVoice`, Zeilen in `ttsVoices` wie sonst; ein altes voice ohne Supertonic → Hinweis
+  „update ioBroker.voice“. STT heißt weiter `parakeet`, TTS `voice`. Test: `voiceAdapter.test.js` (Fake-voice); `synthesize`
+  über den echten Nachrichtenbus geht (von javascript.0 aus), der Weg Assistant → Satellit ist nicht geprüft. Gemessen auf
+  `frigate` (Rechenzeit/Abspielzeit): 5 Schritte 1,10 de / 1,17–1,25 ru, 3 Schritte 0,75, „Das Licht ist an.“ 2,9 s bzw.
+  2,1 s (erster Aufruf mit Laden 5,0 s), Piper Thorsten low 0,75; Lenovo i9 0,10.
+- **Hängende OpenRouter-Sprachausgabe abbrechen** (Nutzerwunsch 2026-12-25; gleicher Branch, live auf vitanova):
+  `openrouter.ts` `withStallLimit` = Zeit **ohne neue Daten** (nicht Gesamtzeit), `TTS_STALL_MS` 10 s nur mit einer anderen
+  Engine als Reserve, sonst `TTS_STALL_ALONE_MS` 60 s, ab 200 Zeichen +15 ms je Zeichen (Modelle, die erst am Ende
+  senden); kein zweiter Versuch. STT über OpenRouter hat weiter kein eigenes Limit. Test: `openrouterSpeech.test.js`.
 - **Routinen-Editor** (Nutzerwunsch 2026-12-23: „wie bei Alexa eine Phrase abspeichern“, „direkt einen State mit einem
   Wert setzen und nicht nur über JSON“; released als 1.22.0 am 2026-12-24,
   live auf vitanova seit 2026-12-23, dort im Admin angesehen, noch keine Routine per Sprache gelaufen). Die Tabelle
