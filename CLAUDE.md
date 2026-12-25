@@ -19,10 +19,10 @@ Langfristig sollen auch TTS/STT-Engines, Satelliten-Audio und Wake-Word hier hin
 Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`).
 
 **Fertig:**
-- **Supertonic 3 als Sprachausgabe** (Nutzerwunsch 2026-12-24: „Und baue Supertonic 3 ein“; Branch `feat/voice-supertonic`, live auf vitanova seit 2026-12-25; voice.0 läuft auf dem **Host `frigate`** (vermutlich Pi 5, Last ~6,5 durch Frigate), dort seit
+- **Supertonic 3 als Sprachausgabe** (Nutzerwunsch 2026-12-24: „Und baue Supertonic 3 ein“; PR #74, released als 1.23.0 am 2026-12-25, live auf vitanova seit 2026-12-25; voice.0 läuft auf dem **Host `frigate`** (vermutlich Pi 5, Last ~6,5 durch Frigate), dort seit
   2026-12-25 mit Supertonic, dort `supertonicSteps` 3; der Assistant spricht mit OpenRouter, Reserve `voice` mit
   `supertonic:F1`, per sendTo `tts` geprüft: ru 4,5 s mit Laden, de 1,8 s). Die
-  Synthese liegt in **ioBroker.voice** (PR ioBroker/ioBroker.voice#27, nicht released): ohne sherpa-onnx,
+  Synthese liegt in **ioBroker.voice** (PR ioBroker/ioBroker.voice#27, released als 0.3.0 am 2026-12-25): ohne sherpa-onnx,
   direkt mit dessen `onnxruntime-node` in einem eigenen Kindprozess (`src/supertonic.ts`, Verwaltung
   `src/lib/supertonicTts.ts`), INT8-Modell 139 MB von Hugging Face (`csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-…`,
   Revision und SHA-256 gepinnt), Stimmen `supertonic:F1`…`F5`, `M1`…`M5`, je 31 Sprachen, 44,1 kHz; `synthesize` nimmt
@@ -36,7 +36,7 @@ Voll ausgebautes create-adapter-TS-Projekt, **Build ist grün** (`npm run build`
   über den echten Nachrichtenbus geht (von javascript.0 aus), der Weg Assistant → Satellit ist nicht geprüft. Gemessen auf
   `frigate` (Rechenzeit/Abspielzeit): 5 Schritte 1,10 de / 1,17–1,25 ru, 3 Schritte 0,75, „Das Licht ist an.“ 2,9 s bzw.
   2,1 s (erster Aufruf mit Laden 5,0 s), Piper Thorsten low 0,75; Lenovo i9 0,10.
-- **Hängende OpenRouter-Sprachausgabe abbrechen** (Nutzerwunsch 2026-12-25; gleicher Branch, live auf vitanova):
+- **Hängende OpenRouter-Sprachausgabe abbrechen** (Nutzerwunsch 2026-12-25; released mit 1.23.0, live auf vitanova):
   `openrouter.ts` `withStallLimit` = Zeit **ohne neue Daten** (nicht Gesamtzeit), `TTS_STALL_MS` 10 s nur mit einer anderen
   Engine als Reserve, sonst `TTS_STALL_ALONE_MS` 60 s, ab 200 Zeichen +15 ms je Zeichen (Modelle, die erst am Ende
   senden); kein zweiter Versuch. STT über OpenRouter hat weiter kein eigenes Limit. Test: `openrouterSpeech.test.js`.
