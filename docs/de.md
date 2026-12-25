@@ -558,7 +558,11 @@ wähle:
 - **Voice-Sprache** — für STT und die vorgelesene Antwort.
 - **Spracherkennungs-Anbieter** — OpenAI, OpenRouter, Azure, AWS, **Vosk** (lokal, offline) oder **ai-parakeet**
   (lokal, offline, ein eigener Adapter).
-- **Sprachausgabe-Anbieter** — OpenAI, OpenRouter, Azure, AWS oder **Piper** (lokal, offline).
+- **Sprachausgabe-Anbieter** — OpenAI, OpenRouter, Azure, AWS, **Piper** (lokal, offline) oder **ioBroker.voice**
+  (lokal, offline, ein eigener Adapter). ioBroker.voice spricht mit **Supertonic 3**, das natürlicher klingt als Piper:
+  `supertonic:F1` bis `F5` (weiblich) und `M1` bis `M5` (männlich), jede in 31 Sprachen. Dafür braucht es eine Version
+  von ioBroker.voice mit Supertonic 3 und eine schnelle CPU (Raspberry Pi 5 oder besser) auf dem Host dieser Instanz;
+  das Modell (139 MB) wird beim ersten Gebrauch geladen. Auch seine Piper-Stimmen lassen sich wählen.
 - Anbieter-Schlüssel (getrennt vom LLM-Schlüssel; eine *Sprach-Schlüssel-Quelle* spiegelt manual/manager).
   Stimmen und lokale Modelle laden in Dropdowns.
 - **Stimme pro Antwortsprache** — eine Antwort in einer anderen Sprache als der der Satelliten wird in ihrer eigenen

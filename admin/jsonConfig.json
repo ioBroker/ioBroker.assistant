@@ -1105,7 +1105,8 @@
                         { "label": "OpenRouter", "value": "openrouter" },
                         { "label": "Azure Speech", "value": "azure" },
                         { "label": "AWS Polly", "value": "aws" },
-                        { "label": "Piper (local)", "value": "piper" }
+                        { "label": "Piper (local)", "value": "piper" },
+                        { "label": "ioBroker.voice (local adapter)", "value": "voice" }
                     ],
                     "default": "openai",
                     "hidden": "!data.voiceEnabled",
@@ -1147,7 +1148,8 @@
                         { "label": "OpenRouter", "value": "openrouter" },
                         { "label": "Azure Speech", "value": "azure" },
                         { "label": "AWS Polly", "value": "aws" },
-                        { "label": "Piper (local)", "value": "piper" }
+                        { "label": "Piper (local)", "value": "piper" },
+                        { "label": "ioBroker.voice (local adapter)", "value": "voice" }
                     ],
                     "default": "",
                     "hidden": "!data.voiceEnabled",
@@ -1176,7 +1178,7 @@
                     "type": "instance",
                     "adapter": "voice",
                     "label": "ioBroker.voice instance",
-                    "hidden": "!data.voiceEnabled || ((data.sttProvider !== 'parakeet' && !(data.ttsVoices || []).some(r => r && r.stt === 'parakeet')) && data.sttFallback !== 'parakeet')",
+                    "hidden": "!data.voiceEnabled || ((data.sttProvider !== 'parakeet' && !(data.ttsVoices || []).some(r => r && r.stt === 'parakeet')) && data.sttFallback !== 'parakeet' && data.ttsProvider !== 'voice' && data.ttsFallback !== 'voice')",
                     "xs": 12,
                     "sm": 6,
                     "md": 3,
@@ -1201,7 +1203,7 @@
                         "installed": "%s was installed and selected. Save the settings to use it.",
                         "existing": "%s is already installed and is now selected. Save the settings to use it."
                     },
-                    "hidden": "!data.voiceEnabled || ((data.sttProvider !== 'parakeet' && !(data.ttsVoices || []).some(r => r && r.stt === 'parakeet')) && data.sttFallback !== 'parakeet') || !!data.parakeetInstance",
+                    "hidden": "!data.voiceEnabled || ((data.sttProvider !== 'parakeet' && !(data.ttsVoices || []).some(r => r && r.stt === 'parakeet')) && data.sttFallback !== 'parakeet' && data.ttsProvider !== 'voice' && data.ttsFallback !== 'voice') || !!data.parakeetInstance",
                     "xs": 12,
                     "sm": 6,
                     "md": 3,
@@ -1228,7 +1230,7 @@
                         { "label": "Central credential store", "value": "manager" }
                     ],
                     "default": "manual",
-                    "hidden": "!data.voiceEnabled || ((data.sttProvider === 'vosk' || data.sttProvider === 'parakeet') && data.ttsProvider === 'piper')",
+                    "hidden": "!data.voiceEnabled || ((data.sttProvider === 'vosk' || data.sttProvider === 'parakeet') && (data.ttsProvider === 'piper' || data.ttsProvider === 'voice'))",
                     "xs": 12,
                     "sm": 12,
                     "md": 4,
@@ -1621,6 +1623,22 @@
                     "lg": 5,
                     "xl": 5
                 },
+                "voiceAdapterVoice": {
+                    "newLine": true,
+                    "type": "autocompleteSendTo",
+                    "command": "getVoices",
+                    "jsonData": "{\"ttsProvider\":\"voice\",\"parakeetInstance\":\"${data.parakeetInstance}\"}",
+                    "alsoDependsOn": ["parakeetInstance"],
+                    "freeSolo": true,
+                    "label": "Voice of ioBroker.voice (optional)",
+                    "help": "supertonic:F1 to F5 (female) and M1 to M5 (male) are Supertonic 3 and speak 31 languages each, e.g. German, English and Russian. The Piper voices speak one language. Empty = supertonic:F1. The first use downloads the model (139 MB).",
+                    "hidden": "!data.voiceEnabled || (data.ttsProvider !== 'voice' && data.ttsFallback !== 'voice')",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 5,
+                    "lg": 5,
+                    "xl": 5
+                },
                 "ttsVoices": {
                     "newLine": true,
                     "type": "table",
@@ -1663,7 +1681,7 @@
                             "title": "Voice (optional)",
                             "width": "25%",
                             "command": "getVoices",
-                            "jsonData": "{\"ttsProvider\":\"${globalData.ttsProvider}\",\"language\":\"${data.language || globalData.voiceLanguage}\",\"openrouterTtsModel\":\"${data.model || globalData.openrouterTtsModel}\",\"voiceCredentialType\":\"${globalData.voiceCredentialType}\",\"voiceApiKey\":\"${globalData.voiceApiKey}\",\"voiceCredentialId\":\"${globalData.voiceCredentialId}\",\"azureSpeechKey\":\"${globalData.azureSpeechKey}\",\"azureSpeechRegion\":\"${globalData.azureSpeechRegion}\",\"azureCredentialId\":\"${globalData.azureCredentialId}\",\"awsAccessKeyId\":\"${globalData.awsAccessKeyId}\",\"awsSecretAccessKey\":\"${globalData.awsSecretAccessKey}\",\"awsRegion\":\"${globalData.awsRegion}\",\"awsCredentialId\":\"${globalData.awsCredentialId}\"}",
+                            "jsonData": "{\"ttsProvider\":\"${globalData.ttsProvider}\",\"language\":\"${data.language || globalData.voiceLanguage}\",\"parakeetInstance\":\"${globalData.parakeetInstance}\",\"openrouterTtsModel\":\"${data.model || globalData.openrouterTtsModel}\",\"voiceCredentialType\":\"${globalData.voiceCredentialType}\",\"voiceApiKey\":\"${globalData.voiceApiKey}\",\"voiceCredentialId\":\"${globalData.voiceCredentialId}\",\"azureSpeechKey\":\"${globalData.azureSpeechKey}\",\"azureSpeechRegion\":\"${globalData.azureSpeechRegion}\",\"azureCredentialId\":\"${globalData.azureCredentialId}\",\"awsAccessKeyId\":\"${globalData.awsAccessKeyId}\",\"awsSecretAccessKey\":\"${globalData.awsSecretAccessKey}\",\"awsRegion\":\"${globalData.awsRegion}\",\"awsCredentialId\":\"${globalData.awsCredentialId}\"}",
                             "alsoDependsOn": ["language", "model"],
                             "freeSolo": true
                         },

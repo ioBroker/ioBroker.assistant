@@ -416,6 +416,7 @@ const VOICE_FORM_FIELDS = [
     'awsCredentialId',
     'awsVoice',
     'piperVoice',
+    'voiceAdapterVoice',
     'ttsVoices',
 ];
 /** Of those, the protected ones: the browser never gets them, so an empty value there means "keep the saved one" */
@@ -427,7 +428,7 @@ const VOICE_FORM_SECRETS = [
     'sttServerKey',
 ];
 
-/** How long ioBroker.voice may take for one recognition (queue, loading an unloaded model, a slow host). */
+/** How long ioBroker.voice may take for one recognition or one spoken part (queue, loading an unloaded model, a slow host). */
 const PARAKEET_TIMEOUT_MS = 60_000;
 
 /** Adapters a button in the settings installs, and the setting that gets their instance. */
@@ -1363,6 +1364,7 @@ class Assistant extends Adapter {
                 aws: (cfg.awsVoice || '').trim(),
                 piper: (cfg.piperVoice || '').trim(),
                 openrouter: (cfg.openrouterVoice || '').trim(),
+                voice: (cfg.voiceAdapterVoice || '').trim(),
             },
             sttFallback: cfg.sttFallback || '',
             ttsFallback: cfg.ttsFallback || '',
@@ -1677,6 +1679,7 @@ class Assistant extends Adapter {
         openrouterSpeechKey?: string;
         openrouterCredentialId?: string;
         openrouterTtsModel?: string;
+        parakeetInstance?: string;
     }): Promise<string[]> {
         try {
             // Merge the form's config-shaped fields over the saved config (ttsProvider/language handled apart).
@@ -3996,6 +3999,7 @@ class Assistant extends Adapter {
                     openrouterSpeechKey?: string;
                     openrouterCredentialId?: string;
                     openrouterTtsModel?: string;
+                    parakeetInstance?: string;
                 },
             );
             if (obj.callback) {

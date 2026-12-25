@@ -237,6 +237,10 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (@GermanBluefox) Speech output by the adapter ioBroker.voice: Supertonic 3 with ten voices that speak 31 languages each, without the cloud, or its Piper voices
+* (@GermanBluefox) Speech output over OpenRouter that hangs is given up after 10 seconds without data, so the text-to-speech fallback speaks (60 seconds without a fallback)
+
 ### 1.22.0 (2026-12-23)
 * (@GermanBluefox) Message `ask` takes `once: true`: a question without the earlier turns of its conversation
 * (@GermanBluefox) Routines have an editor: choose a state and enter its value, run a command in words ("blinds to 30 %") or say something; JSON is still there as a second view

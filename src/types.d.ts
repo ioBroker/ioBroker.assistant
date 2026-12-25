@@ -52,7 +52,7 @@ export interface AdapterConfig {
      * text-to-speech. Empty = no fallback.
      */
     sttFallback: '' | 'openai' | 'openrouter' | 'azure' | 'aws' | 'vosk' | 'parakeet';
-    ttsFallback: '' | 'openai' | 'openrouter' | 'azure' | 'aws' | 'piper';
+    ttsFallback: '' | 'openai' | 'openrouter' | 'azure' | 'aws' | 'piper' | 'voice';
     /**
      * Longest text a satellite speaks, in characters (400 ≈ 25–30 s); a longer answer is cut at the last sentence
      * end before the limit. 0 = no limit, empty = 400.
@@ -251,9 +251,9 @@ export interface AdapterConfig {
 
     /** Speech provider for recognition / synthesis (independently selectable). Vosk/Piper run locally. */
     sttProvider: 'openai' | 'openrouter' | 'azure' | 'aws' | 'vosk' | 'parakeet';
-    /** Instance of ioBroker.voice for the STT provider (or fallback) `parakeet`, e.g. 'voice.0'. */
+    /** Instance of ioBroker.voice for the STT provider `parakeet` and the TTS provider `voice`, e.g. 'voice.0'. */
     parakeetInstance: string;
-    ttsProvider: 'openai' | 'openrouter' | 'azure' | 'aws' | 'piper';
+    ttsProvider: 'openai' | 'openrouter' | 'azure' | 'aws' | 'piper' | 'voice';
     /**
      * OpenRouter speech: key (empty → the key of the LLM, if that is OpenRouter), models ('' → defaults of
      * voice/openrouter.ts) and voice (depends on the model; '' → the model's first voice for the language).
@@ -278,6 +278,8 @@ export interface AdapterConfig {
     voskModel: string;
     /** Local Piper voice name, e.g. 'de_DE-thorsten-medium' ('' → default per language). */
     piperVoice: string;
+    /** Voice of ioBroker.voice, e.g. 'supertonic:M2' or 'de_DE-thorsten-low' ('' → 'supertonic:F1'). */
+    voiceAdapterVoice: string;
     /**
      * Voice of the TTS provider per answer language, e.g. ru → ru_RU-dmitri-medium; empty = the voice above. `gender`
      * ('female' | 'male' | '') is how the assistant speaks of itself in that language («я сделала»).

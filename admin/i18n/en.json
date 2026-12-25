@@ -112,6 +112,8 @@
   "Pick an installed weather adapter to answer weather questions from (Open-Meteo, Weather Underground, OpenWeatherMap are fully understood; others are read best-effort). Start that adapter once so its data/locations appear here.": "Pick an installed weather adapter to answer weather questions from (Open-Meteo, Weather Underground, OpenWeatherMap are fully understood; others are read best-effort). Start that adapter once so its data/locations appear here.",
   "Piper (local)": "Piper (local)",
   "Piper voice (optional)": "Piper voice (optional)",
+  "Voice of ioBroker.voice (optional)": "Voice of ioBroker.voice (optional)",
+  "supertonic:F1 to F5 (female) and M1 to M5 (male) are Supertonic 3 and speak 31 languages each, e.g. German, English and Russian. The Piper voices speak one language. Empty = supertonic:F1. The first use downloads the model (139 MB).": "supertonic:F1 to F5 (female) and M1 to M5 (male) are Supertonic 3 and speak 31 languages each, e.g. German, English and Russian. The Piper voices speak one language. Empty = supertonic:F1. The first use downloads the model (139 MB).",
   "Play": "Play",
   "Port": "Port",
   "Presence": "Presence",

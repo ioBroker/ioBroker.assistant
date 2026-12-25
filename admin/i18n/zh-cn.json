@@ -112,6 +112,8 @@
   "Pick an installed weather adapter to answer weather questions from (Open-Meteo, Weather Underground, OpenWeatherMap are fully understood; others are read best-effort). Start that adapter once so its data/locations appear here.": "选择一个已安装的天气适配器来回答天气问题（Open-Meteo、Weather Underground 和 OpenWeatherMap 的数据均可完全读取；其他适配器则尽力读取）。启动该适配器一次，使其数据/位置信息显示在此处。",
   "Piper (local)": "Piper（本地）",
   "Piper voice (optional)": "风笛声（可选）",
+  "Voice of ioBroker.voice (optional)": "ioBroker.voice 的语音（可选）",
+  "supertonic:F1 to F5 (female) and M1 to M5 (male) are Supertonic 3 and speak 31 languages each, e.g. German, English and Russian. The Piper voices speak one language. Empty = supertonic:F1. The first use downloads the model (139 MB).": "supertonic:F1 至 F5（女声）和 M1 至 M5（男声）属于 Supertonic 3，每个声音都能说 31 种语言，例如德语、英语和俄语。Piper 语音只说一种语言。留空 = supertonic:F1。首次使用时会下载模型（139 MB）。",
   "Play": "玩",
   "Port": "端口",
   "Presence": "在家状态",
