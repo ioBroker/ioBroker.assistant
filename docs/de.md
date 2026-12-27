@@ -716,8 +716,8 @@ bzw. Dokumentation. Ihn in die Spalte **Verschlüsselungsschlüssel** der Gerät
 ESPHome hat es mit 2026.1 entfernt; nur eine ältere Firmware mit Schlüssel **und** Passwort braucht beide
 Spalten. Antwortet das Gerät nicht innerhalb von 15 s auf den verschlüsselten Handshake, steht das einmal als
 Warnung im Log, und der Adapter wählt neu. Ein falscher Schlüssel steht einmal als Warnung im Log (*the device
-rejected the encryption key*); der Adapter versucht es weiter, Schlüssel korrigieren und speichern genügt. Für Geräte ohne Verschlüsselung die Spalte leer lassen. Wie die
-anderen Spalten der Tabelle wird der Schlüssel unverschlüsselt in der Instanzkonfiguration gespeichert.
+rejected the encryption key*); der Adapter versucht es weiter, Schlüssel korrigieren und speichern genügt. Für Geräte ohne Verschlüsselung die Spalte leer lassen. Schlüssel und
+Passwort werden verschlüsselt gespeichert.
 
 Zwei Dinge laufen hier anders:
 

@@ -15,7 +15,13 @@ const {
     rowOf,
     voiceFeatures,
 } = require('../../build/lib/voice/esphomeDiscovery');
-const { esphomeDeviceEnabled, normalizeMac, withEnabledColumn } = require('../../build/lib/voice/esphome');
+const {
+    encryptEsphomeRows,
+    esphomeDeviceEnabled,
+    normalizeMac,
+    readEsphomeRows,
+    withEnabledColumn,
+} = require('../../build/lib/voice/esphome');
 const { pb, encode, decode } = require('../../build/lib/voice/esphomeProto');
 
 const SERVICE = '_esphomelib._tcp.local';
@@ -425,7 +431,10 @@ test('esphomeDeviceEnabled: missing = on, only false (also as text) is off', () 
 });
 
 test('withEnabledColumn: rows from before the checkbox are switched on, once', () => {
-    const rows = [{ ip: '192.168.1.195', room: 'Salon' }, { ip: '192.168.1.20', enabled: false }];
+    const rows = [
+        { ip: '192.168.1.195', room: 'Salon' },
+        { ip: '192.168.1.20', enabled: false },
+    ];
     assert.deepEqual(withEnabledColumn(rows), [
         { ip: '192.168.1.195', room: 'Salon', enabled: true },
         { ip: '192.168.1.20', enabled: false },
@@ -434,4 +443,49 @@ test('withEnabledColumn: rows from before the checkbox are switched on, once', (
     assert.equal(withEnabledColumn(withEnabledColumn(rows)), null, 'nothing left to do: no restart');
     assert.equal(withEnabledColumn([]), null);
     assert.equal(withEnabledColumn(undefined), null);
+});
+
+/** Like js-controller with a secret of today: marked values. */
+const AES = {
+    encrypt: value => `$/aes-192-cbc:00:${Buffer.from(value).toString('hex')}`,
+    decrypt: value =>
+        value.startsWith('$/aes-192-cbc:') ? Buffer.from(value.split(':')[2], 'hex').toString() : `garbage ${value}`,
+};
+/** Like js-controller with an old secret: XOR without a mark. */
+const xor = value =>
+    [...value].map((c, i) => String.fromCharCode('Zgfr56gFe87jJOM'.charCodeAt(i % 15) ^ c.charCodeAt(0))).join('');
+const LEGACY = { encrypt: xor, decrypt: xor };
+const KEY = Buffer.alloc(32, 7).toString('base64');
+
+for (const [name, codec] of Object.entries({ AES, LEGACY })) {
+    test(`secrets of the ESPHome table (${name}): plain text is found, encrypted once and read back`, () => {
+        const stored = [{ ip: '192.168.1.195', encryptionKey: KEY, password: '' }, { ip: '192.168.1.20' }, null];
+        const first = readEsphomeRows(stored, codec);
+        assert.equal(first.plain, true);
+        assert.deepEqual(first.rows, stored, 'plain text is taken as it is');
+
+        const encrypted = encryptEsphomeRows(first.rows, codec);
+        assert.notEqual(encrypted[0].encryptionKey, KEY);
+        assert.equal(encrypted[0].password, '', 'an empty column stays empty');
+        assert.equal(stored[0].encryptionKey, KEY, 'the rows given are not changed');
+
+        const second = readEsphomeRows(encrypted, codec);
+        assert.equal(second.plain, false, 'nothing left to do: no restart');
+        assert.deepEqual(second.rows, stored);
+    });
+}
+
+test('secrets of the ESPHome table: an old admin adds a plain row to encrypted ones', () => {
+    const rows = [
+        { ip: 'a', encryptionKey: AES.encrypt(KEY) },
+        { ip: 'b', password: 'secret' },
+    ];
+    assert.deepEqual(readEsphomeRows(rows, AES), {
+        rows: [
+            { ip: 'a', encryptionKey: KEY },
+            { ip: 'b', password: 'secret' },
+        ],
+        plain: true,
+    });
+    assert.deepEqual(readEsphomeRows(undefined, AES), { rows: [], plain: false });
 });

@@ -97,7 +97,7 @@
   "No sound": "无声",
   "None": "无",
   "Object read access": "对象读取访问",
-  "One row per device. Port empty = 6053. The room is what the assistant treats the satellite as being in. Speech threshold: the lowest microphone level (RMS) that counts as speech, empty = 250 — lower it (e.g. to 100) if the device reacts to the wake word but does not hear the command; the debug log shows the levels (\"peak RMS\", \"speech/silence gate\"). Leave the password empty unless the device really has an API password set — table values are stored unencrypted.": "每台设备一行。端口为空 = 6053。房间是助手认为该卫星所在的位置。语音阈值：被视为语音的最低麦克风电平（RMS），为空 = 250 — 如果设备能响应唤醒词却听不到随后的指令，请调低（例如 100）；调试日志会显示电平（“peak RMS”、“speech/silence gate”）。除非设备确实设置了 API 密码，否则请将密码留空 — 表格中的值以未加密方式存储。",
+  "One row per device. Port empty = 6053. The room is what the assistant treats the satellite as being in. Speech threshold: the lowest microphone level (RMS) that counts as speech, empty = 250 — lower it (e.g. to 100) if the device reacts to the wake word but does not hear the command; the debug log shows the levels (\"peak RMS\", \"speech/silence gate\"). Leave the password empty unless the device really has an API password set.": "每台设备一行。端口为空 = 6053。房间是助手认为该卫星所在的位置。语音阈值：被视为语音的最低麦克风电平（RMS），为空 = 250 — 如果设备能响应唤醒词却听不到随后的指令，请调低（例如 100）；调试日志会显示电平（“peak RMS”、“speech/silence gate”）。除非设备确实设置了 API 密码，否则请将密码留空。",
   "Only devices, rooms, functions": "仅限设备、房间、功能",
   "OpenAI": "OpenAI",
   "OpenAI (Whisper)": "OpenAI（Whisper）",

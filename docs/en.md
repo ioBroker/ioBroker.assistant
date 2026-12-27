@@ -694,8 +694,8 @@ Copy it into the column **Encryption key** of the device's row. Leave the API pa
 it in 2026.1; only an older firmware that has both a key and a password needs both columns. If the device
 does not answer the encrypted handshake within 15 s, that is logged once as a warning and the adapter dials
 again. A wrong key is logged once as a warning (*the device rejected the encryption key*); the adapter keeps
-trying, so correcting the key and saving is enough. Leave the column empty for devices without encryption. Like the other columns of the table, the key is stored unencrypted in
-the instance configuration.
+trying, so correcting the key and saving is enough. Leave the column empty for devices without encryption. The key and the
+password are stored encrypted.
 
 Two things work differently here:
 

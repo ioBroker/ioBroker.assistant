@@ -162,6 +162,8 @@ import {
     EsphomeSatellites,
     esphomeAddress,
     esphomeDeviceEnabled,
+    encryptEsphomeRows,
+    readEsphomeRows,
     withEnabledColumn,
     type EsphomeDevice,
     type TimerEvent,
@@ -733,6 +735,8 @@ class Assistant extends Adapter {
     /** Looks for ESPHome satellites that got another address, see {@link followEsphomeAddresses}. */
     private esphomeFollowTimer: ReturnType<typeof setTimeout> | null = null;
     private esphomeFollowBusy = false;
+    /** Password and key of the ESPHome table are listed in `encryptedNative` of this instance */
+    private esphomeSecretsEncrypted = false;
     /** Uploaded wake words (`assistant.0/wakewords/`), offered to every ESPHome satellite. */
     private readonly customWakeWords = new Map<string, CustomWakeWord>();
     /** Loads {@link customWakeWords} once from the file storage; later calls wait for the same load. */
@@ -902,6 +906,42 @@ class Assistant extends Adapter {
     }
 
     /**
+     * Take the passwords and keys of the ESPHome table from the instance object if some are still stored as plain
+     * text: js-controller "decrypted" them on start, so they are unusable in `this.config`. True if they have to be
+     * written again, encrypted.
+     */
+    private async readEsphomeSecrets(): Promise<boolean> {
+        let obj: ioBroker.InstanceObject | null | undefined;
+        try {
+            obj = await this.getForeignObjectAsync(`system.adapter.${this.namespace}`);
+        } catch (e) {
+            this.log.warn(`Could not read the settings: ${(e as Error).message}`);
+        }
+        this.esphomeSecretsEncrypted = !!obj?.encryptedNative?.includes('esphomeDevices.encryptionKey');
+        if (!this.esphomeSecretsEncrypted) {
+            return false;
+        }
+        const { rows, plain } = readEsphomeRows(
+            (obj?.native as Partial<AdapterConfig> | undefined)?.esphomeDevices,
+            this.secretCodec,
+        );
+        if (plain) {
+            this.config.esphomeDevices = rows;
+        }
+        return plain;
+    }
+
+    private readonly secretCodec = {
+        encrypt: (value: string): string => this.encrypt(value),
+        decrypt: (value: string): string => this.decrypt(value),
+    };
+
+    /** The rows of the ESPHome table as they have to be written into the instance object. */
+    private storedEsphomeRows(rows: AdapterConfig['esphomeDevices']): AdapterConfig['esphomeDevices'] {
+        return this.esphomeSecretsEncrypted ? encryptEsphomeRows(rows, this.secretCodec) : rows;
+    }
+
+    /**
      * Settings that an update made outdated, written in one go; the instance then restarts. True if something was
      * written.
      */
@@ -917,10 +957,16 @@ class Assistant extends Adapter {
             native.ttsVoices = voices as AdapterConfig['ttsVoices'];
         }
         // The table of ESPHome satellites has a checkbox "Active": rows from before it are on.
+        const plainSecrets = await this.readEsphomeSecrets();
         const esphomeRows = withEnabledColumn(this.config.esphomeDevices);
         if (esphomeRows) {
             this.log.info('The table of ESPHome satellites has a checkbox "Active" now: its rows are switched on');
-            native.esphomeDevices = esphomeRows;
+        }
+        if (plainSecrets) {
+            this.log.info('The passwords and keys of the ESPHome satellites are stored encrypted now');
+        }
+        if (esphomeRows || plainSecrets) {
+            native.esphomeDevices = this.storedEsphomeRows(esphomeRows || this.config.esphomeDevices);
         }
         if (!Object.keys(native).length) {
             return false;
@@ -2104,7 +2150,7 @@ class Assistant extends Adapter {
             }
             // Writing the settings restarts the instance, which connects to the new addresses.
             await this.extendForeignObjectAsync(`system.adapter.${this.namespace}`, {
-                native: { esphomeDevices: next },
+                native: { esphomeDevices: this.storedEsphomeRows(next as AdapterConfig['esphomeDevices']) },
             });
         } finally {
             this.esphomeFollowBusy = false;

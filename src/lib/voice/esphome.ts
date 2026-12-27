@@ -359,6 +359,74 @@ export function withEnabledColumn<T extends Pick<EsphomeDevice, 'enabled'>>(rows
     return rows.map(row => (row && typeof row === 'object' && !('enabled' in row) ? { ...row, enabled: true } : row));
 }
 
+/** The columns of the table that are stored encrypted (`encryptedNative` in io-package.json). */
+const SECRET_COLUMNS = ['password', 'encryptionKey'] as const;
+
+/** Mark of a value encrypted with the system secret of today; the XOR of old installations leaves none. */
+const ENCRYPTED_PREFIX = '$/aes-192-cbc:';
+
+/** `encrypt` and `decrypt` of the adapter. */
+export interface SecretCodec {
+    encrypt: (value: string) => string;
+    decrypt: (value: string) => string;
+}
+
+/** Whether a stored value is still plain text: from before the columns were encrypted, or saved by an old admin. */
+function isPlainSecret(value: string, codec: SecretCodec): boolean {
+    if (value.startsWith(ENCRYPTED_PREFIX)) {
+        return false;
+    }
+    if (codec.encrypt('x').startsWith(ENCRYPTED_PREFIX)) {
+        return true;
+    }
+    // An old installation without the mark: "decrypting" plain text gives unprintable characters
+    // eslint-disable-next-line no-control-regex
+    return /[\x00-\x1f\x7f]/.test(codec.decrypt(value));
+}
+
+function mapSecrets<T>(rows: T[], change: (value: string) => string): T[] {
+    return rows.map(row => {
+        if (!row || typeof row !== 'object') {
+            return row;
+        }
+        const next = { ...row } as Record<string, unknown>;
+        for (const column of SECRET_COLUMNS) {
+            const value = next[column];
+            if (typeof value === 'string' && value) {
+                next[column] = change(value);
+            }
+        }
+        return next as T;
+    });
+}
+
+/**
+ * The rows of the table as they are stored, with password and key readable, whether they are stored encrypted or
+ * still as plain text. `plain`: at least one is still plain text and has to be written again.
+ */
+export function readEsphomeRows<T extends Pick<EsphomeDevice, 'password' | 'encryptionKey'>>(
+    stored: T[] | null | undefined,
+    codec: SecretCodec,
+): { rows: T[]; plain: boolean } {
+    let plain = false;
+    const rows = mapSecrets(Array.isArray(stored) ? stored : [], value => {
+        if (isPlainSecret(value, codec)) {
+            plain = true;
+            return value;
+        }
+        return codec.decrypt(value);
+    });
+    return { rows, plain };
+}
+
+/** The rows as they have to be stored: password and key encrypted. */
+export function encryptEsphomeRows<T extends Pick<EsphomeDevice, 'password' | 'encryptionKey'>>(
+    rows: T[],
+    codec: Pick<SecretCodec, 'encrypt'>,
+): T[] {
+    return mapSecrets(rows, value => codec.encrypt(value));
+}
+
 export interface EsphomeDevice {
     /** false = switched off in the table: not connected, its satellite objects stay. Missing = on. */
     enabled?: boolean;

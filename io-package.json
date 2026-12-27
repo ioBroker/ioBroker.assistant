@@ -199,7 +199,7 @@
     ],
     "dependencies": [
       {
-        "js-controller": ">=6.0.11"
+        "js-controller": ">=7.0.7"
       }
     ],
     "globalDependencies": [
@@ -329,7 +329,9 @@
     "azureSpeechKey",
     "awsSecretAccessKey",
     "openrouterSpeechKey",
-    "sttServerKey"
+    "sttServerKey",
+    "esphomeDevices.password",
+    "esphomeDevices.encryptionKey"
   ],
   "protectedNative": [
     "apiKey",
@@ -337,7 +339,9 @@
     "azureSpeechKey",
     "awsSecretAccessKey",
     "openrouterSpeechKey",
-    "sttServerKey"
+    "sttServerKey",
+    "esphomeDevices.password",
+    "esphomeDevices.encryptionKey"
   ],
   "objects": [],
   "instanceObjects": [

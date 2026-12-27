@@ -237,6 +237,9 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (@GermanBluefox) The passwords and encryption keys of the ESPHome satellites are stored encrypted (needs js-controller 7.0.7)
+
 ### 1.23.0 (2026-12-25)
 * (@GermanBluefox) Speech output by the adapter ioBroker.voice: Supertonic 3 with ten voices that speak 31 languages each, without the cloud, or its Piper voices
 * (@GermanBluefox) Speech output over OpenRouter that hangs is given up after 10 seconds without data, so the text-to-speech fallback speaks (60 seconds without a fallback)
