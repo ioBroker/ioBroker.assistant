@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "assistant",
-    "version": "1.23.0",
+    "version": "1.24.0",
     "news": {
+      "1.24.0": {
+        "en": "The passwords and encryption keys of the ESPHome satellites are stored encrypted (needs js-controller 7.0.7)",
+        "de": "Die Passwörter und Keys der ESPHome-Satelliten sind verschlüsselt (benötigt JS-Controller 7.0.7)",
+        "ru": "Пароли и ключи шифрования спутников ESPHome хранятся в зашифрованном виде (требуется js-controller 7.0.7)",
+        "pt": "As senhas e chaves dos satélites ESPHome são armazenadas criptografadas (precisa do js-controller 7.0.7)",
+        "nl": "De wachtwoorden en coderingssleutels van de ESPhome-satellieten worden versleuteld opgeslagen (hiervoor is js-controller 7.0.7 nodig)",
+        "fr": "Les mots de passe et les clés de cryptage des satellites EspHome sont cryptés (nécessite JS-Controller 7.0.7)",
+        "it": "Le password e le chiavi dei satelliti ESPhome sono criptate (richiede js-controller 7.0.7)",
+        "es": "Las contraseñas y claves de cifrado de los satélites ESPhome se almacenan cifradas (necesita js-controller 7.0.7)",
+        "pl": "Hasła i klucze szyfrowania satelitów ESPhome są przechowywane w szyfrowaniu (wymaga kontrolera js-7.0.7)",
+        "uk": "Паролі та ключі шифрування супутників ESPHome зберігаються зашифрованими (потрібен js-контролер 7.0.7)",
+        "zh-cn": "ESPhome 卫星的密码和加密密钥是加密存储的（需要 js-controller 7.0.7）"
+      },
       "1.23.0": {
         "en": "Speech output by the adapter ioBroker.voice: Supertonic 3 with ten voices that speak 31 languages each, without the cloud, or its Piper voices\nSpeech output over OpenRouter that hangs is given up after 10 seconds without data, so the text-to-speech fallback speaks (60 seconds without a fallback)",
         "de": "Sprachausgabe über den Adapter ioBroker.voice: Supertonic 3 mit zehn Stimmen, die je 31 Sprachen sprechen, ohne Cloud, oder dessen Piper-Stimmen\nEine hängende Sprachausgabe über OpenRouter wird nach 10 Sekunden ohne Daten abgebrochen, dann spricht die Reserve (60 Sekunden ohne Reserve)",
@@ -80,19 +93,6 @@
         "pl": "Alarmy/timery: rozpoznawane są liczby, takie jak „fünfzehn Uhr” lub „zwanzig Minuten”, „einen” nie jest już odczytywane jako godzina 1 (#68)\nRozumie się czasy zegara takie jak „zwanzig nach sieben”, „zehn vor acht” lub „dwadzieścia po siedmiu” (były 20:00 i 10:00)",
         "uk": "Сигналізації/таймери: виведені цифри типу «fünfzehn Uhr» або «zwanzig Minuten» розпізнаються, «einen» більше не читається як 1 година (#68)\nПід час годинника, як-от «zwanzig nach sieben», «zehn vor acht» або «двадцять минуло сім» розуміються (було 20:00 та 10:00)",
         "zh-cn": "警报/计时器：像 “fünfzehn Uhr” 或 “zwanzig Minuten” 这样的拼写数字可以识别，“einen” 不再读作 1 点钟 (#68)\n可以理解 “zwanzig nach sieben”、“zehn vor acht” 或 “七点二十分” 之类的时钟时间（分别为 20:00 和 10:00）"
-      },
-      "1.21.0": {
-        "en": "Message `transcribe`: only the text of a recording, without an answer (for Mio of admin)\nCommands to the controls of a satellite are confirmed with ack",
-        "de": "Nachricht `transkribieren`: nur Text der Aufnahme, ohne Antwort (für Mio Admin)\nBefehle an den Satelliten werden mit Ack bestätigt",
-        "ru": "Сообщение «расшифровать»: только текст записи без ответа (для администратора Mio)\nКоманды на управление спутником подтверждаются нажатием кнопки ack",
-        "pt": "Mensagem `transcrever`: só o texto da gravação, sem resposta (para Mio of admin)\nComandos aos controles de um satélite são confirmados com ack",
-        "nl": "Bericht `transcribe`: alleen de tekst van een opname, zonder antwoord (voor Mio admin)\nOpdrachten naar de bedieningselementen van een satelliet worden bevestigd met ack",
-        "fr": "Transcrire le message : uniquement le texte d'un enregistrement, sans réponse (pour Mio ou admin)\nLes commandes d'un satellite sont confirmées par ack",
-        "it": "Messaggio `trascribe`: solo il testo di un brano, senza risposta (per Mio di admin)\nI comandi di un satellite sono confermati con ack",
-        "es": "Mensaje «transcribir»: solo el texto de una grabación, sin respuesta (para Mio of admin)\nLos comandos a los mandos de un satélite se confirman con ack",
-        "pl": "Wiadomość „transkrybuj”: tylko tekst nagrania, bez odpowiedzi (dla Mio of admin)\nPolecenia do elementów sterujących satelity są potwierdzane za pomocą ack",
-        "uk": "Повідомлення `transcribe`: тільки текст запису, без відповіді (для Mio або admin)\nКоманди до елементів управління супутника підтверджуються за допомогою ack",
-        "zh-cn": "消息 “转录”：只有录音的文本，没有答案（适用于管理员的 Mio）\n使用 ack 确认对卫星控制的命令"
       }
     },
     "titleLang": {
