@@ -224,6 +224,31 @@ test('NLU: alarm with a dot in the time (field report 2026-12-28)', () => {
     assert.equal(t.durationSec, 5400);
 });
 
+test('NLU: alarm time said in words or after a day word (prod 2026-12-28)', () => {
+    const expectAlarm = (text, hour, minute) => {
+        const r = nlu.parse(text);
+        assert.equal(r?.action, 'alarmSet', text);
+        assert.equal(r.hour, hour, text);
+        assert.equal(r.minute, minute, text);
+    };
+    // the sentences from prod: all three were set to 6:00
+    expectAlarm('Поставь будильник на завтра утром 6.30.', 6, 30);
+    expectAlarm('Поставь будильник на завтра на шесть тридцать.', 6, 30);
+    expectAlarm('Я сказал, поставь будильник на шесть тридцать.', 6, 30);
+    expectAlarm('Wecker auf sechs dreißig', 6, 30);
+    expectAlarm('Wecker morgen früh 6 30', 6, 30);
+    expectAlarm('wake me up at six thirty', 6, 30);
+    expectAlarm('будильник на 7 30 вечером', 19, 30);
+    // unchanged: an hour alone, a duration, a timer
+    expectAlarm('Wecker auf 8', 8, 0);
+    expectAlarm('разбуди меня в 7 часов', 7, 0);
+    assert.equal(nlu.parse('Wecker in 6 30 Minuten').action, 'timerSet');
+    assert.equal(nlu.parse('Timer 6 30').action, 'timerSet');
+    // outside a wake-up, two numbers without a time preposition are no clock time
+    assert.equal(parseClockTime('Rollo auf 6 30'), null);
+    assert.deepEqual(parseClockTime('at 6 30'), { hour: 6, minute: 30 });
+});
+
 test('NLU: real alarm and timer labels still work', () => {
     assert.equal(nlu.parse('Wecker um 7 Uhr für die Arbeit').label, 'arbeit');
     assert.equal(nlu.parse('Wecker für 6.30 Uhr für den Zug').label, 'zug');
