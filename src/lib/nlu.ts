@@ -819,11 +819,19 @@ const DURATION_PHRASES: [RegExp, string][] = [
 const DELAY_PREPOSITION_RE = /(?<![\p{L}])(?:in|nach|через|after)\s+/gu;
 /**
  * A clock time that cannot be anything else: "22:30", "7 Uhr", "7 o'clock", "7 pm", "в 7 часов", "в 10 вечера",
- * "halb acht", "zwanzig nach sieben", "twenty past seven" — unlike a bare "um 3", which is as often "um 3 lauter" or
+ * "halb acht", "zwanzig nach sieben", "twenty past seven", "um 6.30" — unlike a bare "um 3", which is as often "um 3 lauter" or
  * "um 20 Prozent".
  */
 const CLOCK_RE =
-    /\d{1,2}:\d{2}|\d\s*(?:uhr|o.?clock|[ap]m)(?![\p{L}])|(?<![\p{L}])(?:в|во)\s+\d{1,2}\s*(?:час\p{L}*|утра|вечера|ночи|дня)(?![\p{L}])|(?<![\p{L}])(?:halb|viertel|dreiviertel|quarter|half past)\s|\d\s+(?:nach|vor)\s+(?:halb\s+)?\d{1,2}(?![\d:])|\d\s+past\s+\d{1,2}(?![\d:])/u;
+    /\d{1,2}:\d{2}|\d\s*(?:uhr|o.?clock|[ap]m)(?![\p{L}])|(?<![\p{L}])(?:в|во)\s+\d{1,2}\s*(?:час\p{L}*|утра|вечера|ночи|дня)(?![\p{L}])|(?<![\p{L}])(?:halb|viertel|dreiviertel|quarter|half past)\s|\d\s+(?:nach|vor)\s+(?:halb\s+)?\d{1,2}(?![\d:])|\d\s+past\s+\d{1,2}(?![\d:])|(?<![\p{L}])(?:um|gegen|at|в|во|к)\s+\d{1,2}\.\d{2}(?![\d,]|\.\d)/u;
+/**
+ * A clock time with a dot ("6.30 Uhr", "um 18.45", "Wecker auf 6.30", "в 6.30 утра"): two digits after the dot and
+ * no further number part — so "21.5 Grad" (one digit) and the dates "24.12." / "24.12.2026" are left alone. It needs
+ * an o'clock word after it ("Uhr", "o'clock", "утра"; "часов" only after "в") or a time preposition before it
+ * ("um", "auf", "für", "at", "на", "в") without a unit after it ("auf 1.30 Stunden" is a duration).
+ */
+const DOT_CLOCK_RE =
+    /(?<![\d.,])(\d{1,2})\.(\d{2})(?=\s*(?:uhr|o.?clock|утра|вечера|ночи|дня)(?![\p{L}]))|(?<=(?<![\p{L}])(?:в|во)\s+)(\d{1,2})\.(\d{2})(?=\s*час)|(?<=(?<![\p{L}])(?:um|gegen|auf|fuer|at|for|на|в|во|к)\s+)(\d{1,2})\.(\d{2})(?![\d,]|\.\d)(?!\s*(?:minut|stund|sekund|min|sek|hour|second|grad|prozent|percent|минут|секунд|градус|процент|час|[%°]))/u;
 /** Percent values, removed before looking for a clock time ("um 20 Prozent" is no time) */
 const PERCENT_RE = /\d+(?:[.,]\d+)?\s*(?:%|prozent|percent|процент\p{L}*)/giu;
 /** Day words for a clock time, the longer first ("übermorgen" before "morgen") */
@@ -887,6 +895,42 @@ const LABEL_STOP_WORDS = new Set([
     'секунд',
     'секунду',
     'секунды',
+    // the clock time and the command around it: "Wecker für 6.30 Uhr stellen" has no label, not "uhr stellen"
+    'uhr',
+    'oclock',
+    'morgens',
+    'abends',
+    'nachts',
+    'pm',
+    'утра',
+    'вечера',
+    'ночи',
+    'morgen',
+    'heute',
+    'uebermorgen',
+    'tomorrow',
+    'today',
+    'завтра',
+    'сегодня',
+    'послезавтра',
+    'wecker',
+    'alarm',
+    'будильник',
+    'stellen',
+    'stelle',
+    'stell',
+    'setzen',
+    'setze',
+    'setz',
+    'einstellen',
+    'aktivieren',
+    'set',
+    'поставь',
+    'поставить',
+    'установи',
+    'установить',
+    'заведи',
+    'завести',
 ]);
 /** Marker words after which a timer label follows ("… an die Nudeln", "remind me to call mom"). */
 const LABEL_MARKERS = new Set(['an', 'fuer', 'for', 'to', 'about', 'про']);
@@ -992,6 +1036,13 @@ export function parseClockTime(text: string): { hour: number; minute: number } |
     if ((m = t.match(/(?<!\d)(\d{1,2}):(\d{2})(?!\d)/))) {
         return ok(applyMeridiem(+m[1]), +m[2]);
     }
+    // HH.MM ("6.30 Uhr", "um 18.45", "будильник на 6.30") — see DOT_CLOCK_RE. A minute out of range falls through.
+    if ((m = t.match(DOT_CLOCK_RE))) {
+        const time = ok(applyMeridiem(+(m[1] ?? m[3] ?? m[5])), +(m[2] ?? m[4] ?? m[6]));
+        if (time) {
+            return time;
+        }
+    }
     // "viertel nach H" → H:15 ; "viertel vor H" / "dreiviertel H" → (H-1):45
     if ((m = t.match(/viertel\s+nach\s+(\d{1,2})/))) {
         return ok(applyMeridiem(+m[1]), 15);
@@ -1040,11 +1091,11 @@ export function parseClockTime(text: string): { hour: number; minute: number } |
     if ((m = t.match(/(?<![\p{L}])halb\s+(\d{1,2})/u))) {
         return ok(applyMeridiem((+m[1] + 23) % 24), 30);
     }
-    // "H Uhr MM" / "H Uhr" / "H часов MM"
-    if ((m = t.match(/(\d{1,2})\s*(?:uhr|часов|часа|час)\s*(\d{1,2})(?![\p{L}])/u))) {
+    // "H Uhr MM" / "H Uhr" / "H часов MM" — not the fraction of a number: "на 1,5 часа" is a duration, not 5 o'clock
+    if ((m = t.match(/(?<![\d.,])(\d{1,2})\s*(?:uhr|часов|часа|час)\s*(\d{1,2})(?![\p{L}])/u))) {
         return ok(applyMeridiem(+m[1]), +m[2]);
     }
-    if ((m = t.match(/(\d{1,2})\s*(?:uhr|o.?clock|часов|часа|час)(?![\p{L}])/u))) {
+    if ((m = t.match(/(?<![\d.,])(\d{1,2})\s*(?:uhr|o.?clock|часов|часа|час)(?![\p{L}])/u))) {
         return ok(applyMeridiem(+m[1]), 0);
     }
     // "um/at/в H" (bare hour after an explicit time preposition) — but not when a duration unit follows,
@@ -1764,8 +1815,9 @@ export class Nlu {
             return alarm(clock.hour, clock.minute, 0.9);
         }
 
-        // Explicit duration with a unit ("5 Minuten", "1 Stunde") → a countdown timer, even for "Wecker in …".
-        const explicit = parseDurationSeconds(norm, false);
+        // Explicit duration with a unit ("5 Minuten", "1 Stunde") → a countdown timer, even for "Wecker in …". From
+        // the raw text with its decimal separators: `norm` has them stripped, which made "1.5 Stunden" 5 hours.
+        const explicit = parseDurationSeconds(raw.replace(/(?<!\d)[.,]|[.,](?!\d)|[!?;:()[\]]/g, ' '), false);
         if (explicit) {
             return { action: 'timerSet', durationSec: explicit, label: label(), room, confidence: 0.9 };
         }
