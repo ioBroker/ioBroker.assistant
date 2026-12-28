@@ -180,6 +180,83 @@ test('NLU: english + russian alarm set', () => {
     assert.equal(ru.hour, 7);
 });
 
+test('parseClockTime: a dot as the separator ("6.30 Uhr")', () => {
+    assert.deepEqual(parseClockTime('6.30 Uhr'), { hour: 6, minute: 30 });
+    assert.deepEqual(parseClockTime('06.30 Uhr'), { hour: 6, minute: 30 });
+    assert.deepEqual(parseClockTime('um 6.30 Uhr'), { hour: 6, minute: 30 });
+    assert.deepEqual(parseClockTime('18.45 Uhr'), { hour: 18, minute: 45 });
+    assert.deepEqual(parseClockTime('um 18.45'), { hour: 18, minute: 45 });
+    assert.deepEqual(parseClockTime('в 6.30'), { hour: 6, minute: 30 });
+    // no clock time: decimals, dates, durations
+    assert.equal(parseClockTime('Heizung auf 21.5 Grad'), null);
+    assert.equal(parseClockTime('am 24.12.'), null);
+    assert.equal(parseClockTime('am 24.12.2026'), null);
+    assert.equal(parseClockTime('Timer 1.5 Stunden'), null);
+    assert.equal(parseClockTime('Timer auf 1.30 Stunden'), null);
+    assert.equal(parseClockTime('Rollo auf 0.75'), null);
+    // a minute out of range is no time
+    assert.equal(parseClockTime('6.75 Uhr'), null);
+});
+
+test('NLU: alarm with a dot in the time (field report 2026-12-28)', () => {
+    const expectAlarm = (text, hour, minute) => {
+        const r = nlu.parse(text);
+        assert.equal(r?.action, 'alarmSet', text);
+        assert.equal(r.hour, hour, text);
+        assert.equal(r.minute, minute, text);
+        return r;
+    };
+    // the original sentence: was 6:00 with the label "uhr stellen"
+    const r = expectAlarm('Wecker für 6.30 Uhr stellen.', 6, 30);
+    assert.equal(r.label, undefined);
+    expectAlarm('Wecker auf 6.30', 6, 30);
+    expectAlarm('Wecker auf 6.30 Uhr', 6, 30);
+    expectAlarm('Stell den Wecker um 06.30 Uhr', 6, 30);
+    expectAlarm('weck mich um 18.45 Uhr', 18, 45);
+    expectAlarm('будильник на 6.30', 6, 30);
+    expectAlarm('поставь будильник на 6.30', 6, 30);
+    // the colon form keeps working, and without a label as well
+    assert.equal(expectAlarm('Wecker für 6:30 Uhr stellen', 6, 30).label, undefined);
+    assert.equal(expectAlarm('Wecker für 7 Uhr stellen', 7, 0).label, undefined);
+    // a timer with a decimal duration stays a timer
+    const t = nlu.parse('Timer 1.5 Stunden');
+    assert.equal(t.action, 'timerSet');
+    assert.equal(t.durationSec, 5400);
+});
+
+test('NLU: alarm time said in words or after a day word (prod 2026-12-28)', () => {
+    const expectAlarm = (text, hour, minute) => {
+        const r = nlu.parse(text);
+        assert.equal(r?.action, 'alarmSet', text);
+        assert.equal(r.hour, hour, text);
+        assert.equal(r.minute, minute, text);
+    };
+    // the sentences from prod: all three were set to 6:00
+    expectAlarm('Поставь будильник на завтра утром 6.30.', 6, 30);
+    expectAlarm('Поставь будильник на завтра на шесть тридцать.', 6, 30);
+    expectAlarm('Я сказал, поставь будильник на шесть тридцать.', 6, 30);
+    expectAlarm('Wecker auf sechs dreißig', 6, 30);
+    expectAlarm('Wecker morgen früh 6 30', 6, 30);
+    expectAlarm('wake me up at six thirty', 6, 30);
+    expectAlarm('будильник на 7 30 вечером', 19, 30);
+    // unchanged: an hour alone, a duration, a timer
+    expectAlarm('Wecker auf 8', 8, 0);
+    expectAlarm('разбуди меня в 7 часов', 7, 0);
+    assert.equal(nlu.parse('Wecker in 6 30 Minuten').action, 'timerSet');
+    assert.equal(nlu.parse('Timer 6 30').action, 'timerSet');
+    // outside a wake-up, two numbers without a time preposition are no clock time
+    assert.equal(parseClockTime('Rollo auf 6 30'), null);
+    assert.deepEqual(parseClockTime('at 6 30'), { hour: 6, minute: 30 });
+});
+
+test('NLU: real alarm and timer labels still work', () => {
+    assert.equal(nlu.parse('Wecker um 7 Uhr für die Arbeit').label, 'arbeit');
+    assert.equal(nlu.parse('Wecker für 6.30 Uhr für den Zug').label, 'zug');
+    assert.equal(nlu.parse('Timer 5 Minuten für die Nudeln').label, 'nudeln');
+    assert.equal(nlu.parse('erinnere mich in 5 minuten an den ofen').label, 'ofen');
+    assert.equal(nlu.parse('set an alarm for 6:15 for the gym').label, 'gym');
+});
+
 // ── computeNextFire ─────────────────────────────────────────────────────────
 test('computeNextFire: one-shot today vs tomorrow', () => {
     // Monday 2024-01-01 10:00 local.

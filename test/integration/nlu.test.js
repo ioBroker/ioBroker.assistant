@@ -902,6 +902,14 @@ test('deferred: a clock time, with the day when it is said', () => {
     assert.deepEqual(at('Rollo um zehn vor acht auf 50 Prozent'), { hour: 7, minute: 50 });
     // a spelled-out percent stays a level, no clock time
     assert.equal(nlu.parseAll('Rollo um zwanzig Prozent')[0].at, undefined);
+    // a dot as the separator
+    assert.deepEqual(at('Licht um 18.45 aus'), { hour: 18, minute: 45 });
+    assert.deepEqual(at('Licht um 6.30 Uhr an'), { hour: 6, minute: 30 });
+    assert.deepEqual(at('Rollo morgen um 7.15 auf 50 Prozent'), { hour: 7, minute: 15, day: 1 });
+    // a decimal level is no clock time
+    const level = nlu.parseAll('Rollo auf 30.5 Prozent')[0];
+    assert.equal(level.action, 'level');
+    assert.equal(level.at, undefined);
 });
 
 test('deferred: what is unclear goes to the LLM, nothing runs now', () => {

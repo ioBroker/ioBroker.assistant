@@ -237,6 +237,11 @@ train it twice.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (@sadam6752-tech) Alarm times with a dot are understood: "Wecker für 6.30 Uhr stellen", "Wecker auf 6.30", "будильник на 6.30" set 6:30 instead of 6:00, also when the time is said in words ("на шесть тридцать", "at six thirty") or after a day word ("на завтра утром 6.30"); "um 18.45" also works for a device command for later. Decimals and dates stay what they are ("21.5 Grad", "am 24.12.")
+* (@sadam6752-tech) An alarm no longer gets the rest of the command as its label ("uhr stellen" for "Wecker für 7 Uhr stellen"); real labels stay ("… für den Zug")
+* (@sadam6752-tech) A timer with a decimal duration runs as long as said: "Timer 1,5 Stunden" and "таймер на 1,5 часа" were 5 hours or an alarm at 5:00
+
 ### 1.24.0 (2026-12-27)
 * (@GermanBluefox) The passwords and encryption keys of the ESPHome satellites are stored encrypted (needs js-controller 7.0.7)
 
