@@ -175,6 +175,8 @@
   "Vosk (STT) and Piper (TTS) run on this host. Models and the Piper binary are downloaded automatically on first use (needs internet, plus 'unzip'/'tar'). No API key required.": "此主机上运行 Vosk (STT) 和 Piper (TTS)。首次使用时，模型和 Piper 二进制文件会自动下载（需要网络连接，并使用 unzip/tar 命令解压缩）。无需 API 密钥。",
   "Vosk (local)": "Vosk（本地）",
   "Vosk model (optional)": "Vosk 型号（可选）",
+  "Rain sensor": "雨量传感器",
+  "State of your own rain sensor: \"Is it raining?\" is then answered from it and not from the weather adapter. A boolean, or the current amount of rain (everything above 0 is rain) - not a counter.": "您自己的雨量传感器的状态：“下雨了吗？”将由它回答，而不是由天气适配器回答。布尔值或当前雨量（大于 0 即为下雨），不能是累计计数器。",
   "Weather source": "天气来源",
   "When (JSON)": "何时（JSON）",
   "Which states tell the assistant who is at home - one row per person. Any state works: the residents adapter, a phone ping like ping.0.phone-denis.alive, a router client state or your own flag. Kind: empty or person, guest, pet (a pet never makes the house occupied). Home value: leave empty for the usual forms (true, 1, \"home\", \"anwesend\"), or enter the exact value that means at home. Used to tell the LLM who is around, to hold back announcements to an empty house (notify with onlyWhenHome) and as a trigger source via presence.anyoneHome.": "哪些状态告诉助手谁在家——每人一行。任何状态都可以：residents 适配器、手机 ping（如 ping.0.phone-denis.alive）、路由器客户端状态或你自己的标志。类型：留空或 person、guest、pet（宠物永远不会使房子被视为有人）。“在家”值：留空以使用常见形式 (true, 1, \"home\", \"anwesend\")，或输入表示在家的确切值。用于告诉 LLM 谁在附近、在家中无人时暂缓播报（notify 配合 onlyWhenHome），以及通过 presence.anyoneHome 作为触发源。",

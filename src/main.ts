@@ -51,7 +51,9 @@ import {
     WEATHER_ADAPTERS,
     buildWeatherReport,
     buildWeatherPrompt,
+    buildRainAnswer,
     buildWeatherAnswer,
+    isRaining,
     trimReport,
     type WeatherReport,
     type StateValues,
@@ -5961,7 +5963,7 @@ class Assistant extends Adapter {
         // Current weather from the configured adapter — prepended to the user turn of BOTH LLM tiers so
         // "how's the weather?" is answered from real data (the local model has no tools and would otherwise
         // invent a forecast; the cloud model saves a get_weather round-trip). Cached, see buildWeatherContext.
-        const weather = await this.buildWeatherContext();
+        const weather = [await this.buildWeatherContext(), await this.buildRainContext()].filter(Boolean).join('\n');
         // Tier 1a: local LLM — answers general questions offline; emits HANDOFF for anything needing tools.
         // With a cloud LLM it only goes first when asked to (`localLlmFirst`): on a Raspberry Pi a small model
         // needs 10–25 s, often only to hand off, and the cloud then starts from zero. By default it is the
@@ -6824,6 +6826,7 @@ class Assistant extends Adapter {
         const aliases = [...this.getNluAliases(names), ...otherLanguageAliases(model, others)];
         const intents = new Nlu(rooms, devices, aliases, {
             weather: !!(this.config.weatherInstance || '').trim(),
+            rainSensor: !!(this.config.rainSensor || '').trim(),
         }).parseAll(question);
         // With smart-text2command the rules keep only timers, alarms, time, weather and volume. A device command goes
         // to it as a whole, also as a part of a combined one (half of it here and the rest there would be guesswork).
@@ -6929,6 +6932,9 @@ class Assistant extends Adapter {
             case 'dateQuery':
                 return '';
             case 'weatherQuery':
+                if (intent.rain) {
+                    return '';
+                }
                 return (this.config.weatherInstance || '').trim() ? '' : 'no weather instance configured';
             case 'volumeSet':
                 return this.voice || this.esphome || this.nativeSatFrom.size ? '' : 'no satellites';
@@ -7274,9 +7280,16 @@ class Assistant extends Adapter {
 
     /**
      * Speak the weather straight from the configured adapter. Throws when the report has nothing for the
-     * asked day (or the adapter has no mapper), so the question goes on to the LLM and its tool instead.
+     * asked day (or the adapter has no mapper), so the question goes on to the LLM and its tool instead. "Is it
+     * raining?" is answered from the rain sensor; one without a usable value leaves it to the weather adapter.
      */
     private async executeWeatherIntent(intent: NluIntent): Promise<string> {
+        if (intent.rain) {
+            const raining = await this.readRainSensor();
+            if (raining !== null) {
+                return buildRainAnswer(raining, this.answerLanguage());
+            }
+        }
         const res = await this.readWeather(this.config.weatherInstance || '');
         if (!res.report) {
             throw new Error(res.error || 'no weather report');
@@ -10805,6 +10818,30 @@ class Assistant extends Adapter {
         // Cache the empty result too — a missing/unmapped source must not re-read the tree every request.
         this.weatherCtx = { key, ts: now, text };
         return text;
+    }
+
+    /** Is it raining, according to the configured rain sensor? Null without a sensor or without a usable value. */
+    private async readRainSensor(): Promise<boolean | null> {
+        const id = (this.config.rainSensor || '').trim();
+        if (!id) {
+            return null;
+        }
+        try {
+            const raining = isRaining((await this.getForeignStateAsync(id))?.val);
+            if (raining === null) {
+                this.log.debug(`Rain sensor ${id} has no usable value`);
+            }
+            return raining;
+        } catch (e) {
+            this.log.debug(`Cannot read the rain sensor ${id}: ${(e as Error).message}`);
+            return null;
+        }
+    }
+
+    /** The rain sensor as a line for the LLM, next to {@link buildWeatherContext}. Not cached: rain starts any time. */
+    private async buildRainContext(): Promise<string> {
+        const raining = await this.readRainSensor();
+        return raining === null ? '' : `Rain sensor at the house: it is ${raining ? '' : 'not '}raining right now.`;
     }
 
     /** The LLM tool for weather questions (reads the configured weather adapter). */

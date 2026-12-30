@@ -142,6 +142,8 @@ export interface AdapterConfig {
      * the instance (e.g. `weatherunderground.0`). Empty = no weather answering.
      */
     weatherInstance: string;
+    /** State of a rain sensor (boolean, or an amount above 0) that answers "is it raining?"; "" = none. */
+    rainSensor: string;
     /** fullcalendar instance for commands for later ("Licht in 2 Stunden aus"), e.g. "fullcalendar.0"; "" = none */
     calendarInstance: string;
     /** Speak an announcement on the origin satellite when a countdown timer expires. */

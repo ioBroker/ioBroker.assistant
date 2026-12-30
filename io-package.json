@@ -256,6 +256,7 @@
     "triggerRephrase": false,
     "notifyRephrase": true,
     "weatherInstance": "",
+    "rainSensor": "",
     "calendarInstance": "",
     "presence": [],
     "youtubePlayers": [],

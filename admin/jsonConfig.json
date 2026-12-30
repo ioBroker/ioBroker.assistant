@@ -723,7 +723,18 @@
                     "lg": 6,
                     "xl": 6
                 },
+                "rainSensor": {
+                    "type": "objectId",
+                    "label": "Rain sensor",
+                    "help": "State of your own rain sensor: \"Is it raining?\" is then answered from it and not from the weather adapter. A boolean, or the current amount of rain (everything above 0 is rain) - not a counter.",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 6,
+                    "xl": 6
+                },
                 "calendarInstance": {
+                    "newLine": true,
                     "type": "instance",
                     "adapter": "fullcalendar",
                     "allowDeactivate": true,
