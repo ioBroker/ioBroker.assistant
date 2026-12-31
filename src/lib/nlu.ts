@@ -558,6 +558,30 @@ const PERCENT_TOKEN_RE = /^(?:\d+%?|%|prozent|percent|процент\p{L}*)$/u;
 /** Words (de/en/ru, stemmed) that mean "open". */
 const OPEN_WORDS = ['offen', 'geoeffnet', 'geoffnet', 'auf', 'open', 'открыт', 'открыта', 'открыты', 'открытые'];
 
+/** Roles of a contact: true means open. `sensor.lock` and the like say something else and are not in here. */
+const CONTACT_ROLE = /^(?:sensor|state)\.(?:door|window)$/;
+
+/**
+ * How to say the value of a contact ("offen"/"geschlossen"), '' when the state is no contact or its value is
+ * not a boolean. A door answered with "on" or "off" leaves the listener guessing which of the two is open.
+ */
+export function openClosedText(device: NluDevice, stateId: string | undefined, value: unknown, lang: string): string {
+    if (typeof value !== 'boolean') {
+        return '';
+    }
+    const key = Object.keys(device.controls).find(k => device.controls[k] === stateId);
+    if (!key || !(key === 'openedClosed' || CONTACT_ROLE.test(device.roles?.[key] || ''))) {
+        return '';
+    }
+    if (lang === 'ru') {
+        return value ? 'открыто' : 'закрыто';
+    }
+    if (lang === 'de') {
+        return value ? 'offen' : 'geschlossen';
+    }
+    return value ? 'open' : 'closed';
+}
+
 /** Words (de/en/ru, stemmed) that make a query an on/off question ("is the light on?"). */
 const ON_OFF_QUERY_WORDS = [
     'an',
