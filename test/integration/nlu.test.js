@@ -12,6 +12,7 @@ const {
     MAX_COMMAND_WORDS,
     dialogCommand,
     cyrillicToLatin,
+    openClosedText,
 } = require('../../build/lib/nlu.js');
 
 const light = {
@@ -1075,4 +1076,36 @@ test('without devices (in front of smart-text2command) the rules find their own 
             `${text}: ${JSON.stringify(actions(text))}`,
         );
     }
+});
+
+test('a door or window contact is described as open or closed, everything else is not', () => {
+    const contact = {
+        name: 'Haustür',
+        room: 'Flur',
+        type: 'door',
+        controls: { openedClosed: 'd.open', LOWBAT: 'd.lowbat' },
+        writable: {},
+        types: { openedClosed: 'boolean', LOWBAT: 'boolean' },
+        roles: { openedClosed: 'sensor.door', LOWBAT: 'indicator.lowbat' },
+    };
+    const [intent] = new Nlu(['Flur'], [contact], []).parseAll('Ist die Haustür offen?');
+    assert.equal(intent.action, 'query');
+    assert.equal(openClosedText(contact, intent.stateId, true, 'de'), 'offen');
+    assert.equal(openClosedText(contact, intent.stateId, false, 'de'), 'geschlossen');
+    assert.equal(openClosedText(contact, intent.stateId, true, 'en'), 'open');
+    assert.equal(openClosedText(contact, intent.stateId, false, 'ru'), 'закрыто');
+    // the battery of the contact, a missing value and a tilt number are left to the general wording
+    assert.equal(openClosedText(contact, 'd.lowbat', true, 'de'), '');
+    assert.equal(openClosedText(contact, 'd.open', null, 'de'), '');
+    assert.equal(openClosedText(contact, 'd.open', 2, 'de'), '');
+    // a lock with a contact: only the contact is open or closed
+    const lock = {
+        ...contact,
+        type: 'lock',
+        controls: { lock: 'l.set', DOOR_STATE: 'l.door' },
+        roles: { lock: 'switch.lock', DOOR_STATE: 'sensor.door' },
+    };
+    assert.equal(openClosedText(lock, 'l.door', true, 'de'), 'offen');
+    assert.equal(openClosedText(lock, 'l.set', true, 'de'), '');
+    assert.equal(openClosedText(light, 'x.p', true, 'de'), '');
 });
