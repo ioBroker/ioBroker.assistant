@@ -25,6 +25,7 @@ import {
     dialogCommand,
     mentionsScript,
     longTextWords,
+    openClosedText,
     type NluDevice,
     type NluIntent,
 } from './lib/nlu';
@@ -7676,7 +7677,8 @@ class Assistant extends Adapter {
             } catch {
                 /* no unit */
             }
-            return `${dev}${where}: ${this.describeValue(value, lang, unit)}.`;
+            const text = openClosedText(device, intent.stateId, value, lang) || this.describeValue(value, lang, unit);
+            return `${dev}${where}: ${text}.`;
         }
 
         if (this.config.deviceAcl?.[key]?.write === false) {
