@@ -151,11 +151,17 @@ test('wakeWordPurpose: by phrase or id, the house without a row', () => {
 
 test('withoutWakeWord: a wake word said again at the start of a request goes, a device of that name stays', () => {
     const words = ['alexa', '261103_iobroker_2ae6f3f7', 'hey_bro'];
-    assert.equal(withoutWakeWord('Alexa, schalt Nachttisch an.', words), 'schalt Nachttisch an.');
-    assert.equal(withoutWakeWord('ioBroker, Licht an', words), 'Licht an');
-    assert.equal(withoutWakeWord('Hey Bro! Wie warm ist es?', words), 'Wie warm ist es?');
-    assert.equal(withoutWakeWord('Alexa TV an', words), 'Alexa TV an');
-    assert.equal(withoutWakeWord('Alexa.', words), 'Alexa.', 'nothing else was said');
-    assert.equal(withoutWakeWord('Küche, Bad und Flur aus', words), 'Küche, Bad und Flur aus');
-    assert.equal(withoutWakeWord('Alexa, Licht an', []), 'Alexa, Licht an', 'not a wake word of this satellite');
+    const devices = ['Alexa TV', 'Alexa Küche', 'Licht Küche'];
+    const without = text => withoutWakeWord(text, words, devices);
+    assert.equal(without('Alexa, schalt Nachttisch an.'), 'schalt Nachttisch an.');
+    assert.equal(without('Alexa Licht an.'), 'Licht an.', 'speech recognition left out the comma');
+    assert.equal(without('Alexa Küche Licht an'), 'Küche Licht an');
+    assert.equal(without('Alexa, TV an'), 'TV an');
+    assert.equal(without('ioBroker, Licht an'), 'Licht an');
+    assert.equal(without('Hey Bro! Wie warm ist es?'), 'Wie warm ist es?');
+    assert.equal(without('Alexa TV an'), 'Alexa TV an');
+    assert.equal(without('Schalte Alexa TV an'), 'Schalte Alexa TV an');
+    assert.equal(without('Alexa.'), 'Alexa.', 'nothing else was said');
+    assert.equal(without('Küche, Bad und Flur aus'), 'Küche, Bad und Flur aus');
+    assert.equal(withoutWakeWord('Alexa, Licht an', [], devices), 'Alexa, Licht an', 'no wake word of this satellite');
 });

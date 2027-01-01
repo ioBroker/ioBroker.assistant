@@ -1539,10 +1539,11 @@ class Assistant extends Adapter {
         this.setStateAsync('text.request', { val: question, ack: true }).catch(() => {});
         this.setQuerySource(source);
         this.log.info(`Voice Q (${source}): ${question}`);
-        question = withoutWakeWord(question, [
-            ...(this.activeWakeWords.get(source) ?? []),
-            ...(origin.wakeWord ? [origin.wakeWord] : []),
-        ]);
+        question = withoutWakeWord(
+            question,
+            [...(this.activeWakeWords.get(source) ?? []), ...(origin.wakeWord ? [origin.wakeWord] : [])],
+            [...this.lastNluDevices.values()].flatMap(last => last.model.devices.map(device => device.name)),
+        );
         const answer = await this.answer(question, source, { satellite: source, ...origin });
         this.log.info(`Voice A (${source}): ${answer}`);
         this.setStateAsync('text.response', { val: answer, ack: true }).catch(() => {});
