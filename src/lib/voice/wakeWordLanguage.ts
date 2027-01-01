@@ -67,6 +67,22 @@ export function wakeWordLookupKey(name: string): string {
 }
 
 /**
+ * The request without the wake word at its start: "Alexa, schalt das Licht an", said into a microphone that was open
+ * already. The rules would take the word for a device of its own ("Alexa TV"). Only in front of a punctuation mark:
+ * "Alexa TV an" names the device.
+ *
+ * @param text - What was said
+ * @param wakeWords - Phrases or ids of the wake words of the satellite
+ */
+export function withoutWakeWord(text: string, wakeWords: string[]): string {
+    const start = /^([^,.!?;:]+)[,.!?;:]+\s*(?=[\p{L}\p{N}])/u.exec(text);
+    const said = start ? wakeWordKey(start[1]) : '';
+    return start && said && wakeWords.some(word => wakeWordLookupKey(word) === said)
+        ? text.slice(start[0].length)
+        : text;
+}
+
+/**
  * The table of the settings as a map key ({@link wakeWordLookupKey}) → language and purpose. Rows without a wake word,
  * and rows that say nothing (no valid language, no purpose), are left out; the first row of a wake word wins.
  *

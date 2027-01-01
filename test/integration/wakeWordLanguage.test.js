@@ -11,6 +11,7 @@ const {
     describeWakeWordLanguages,
     parseWakeWordProfiles,
     wakeWordPurpose,
+    withoutWakeWord,
 } = require('../../build/lib/voice/wakeWordLanguage');
 const { activeWakeWordLimit } = require('../../build/lib/voice/esphome');
 
@@ -146,4 +147,15 @@ test('wakeWordPurpose: by phrase or id, the house without a row', () => {
     // the device reports the phrase, the table names the id
     const byId = parseWakeWordProfiles([{ wakeWord: 'bro_v2', purpose: 'chat' }]);
     assert.equal(wakeWordPurpose(byId, 'Hey Brother', [{ id: 'bro_v2', phrase: 'Hey Brother' }]), 'chat');
+});
+
+test('withoutWakeWord: a wake word said again at the start of a request goes, a device of that name stays', () => {
+    const words = ['alexa', '261103_iobroker_2ae6f3f7', 'hey_bro'];
+    assert.equal(withoutWakeWord('Alexa, schalt Nachttisch an.', words), 'schalt Nachttisch an.');
+    assert.equal(withoutWakeWord('ioBroker, Licht an', words), 'Licht an');
+    assert.equal(withoutWakeWord('Hey Bro! Wie warm ist es?', words), 'Wie warm ist es?');
+    assert.equal(withoutWakeWord('Alexa TV an', words), 'Alexa TV an');
+    assert.equal(withoutWakeWord('Alexa.', words), 'Alexa.', 'nothing else was said');
+    assert.equal(withoutWakeWord('Küche, Bad und Flur aus', words), 'Küche, Bad und Flur aus');
+    assert.equal(withoutWakeWord('Alexa, Licht an', []), 'Alexa, Licht an', 'not a wake word of this satellite');
 });

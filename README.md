@@ -239,6 +239,8 @@ train it twice.
 -->
 ### **WORK IN PROGRESS**
 * (@Garfonso) A question about a door or window contact is answered with "open" or "closed" instead of "on" or "off"
+* (@Garfonso) "Light to 30 %" keeps the 30 % on dimmers that go to full brightness when they are switched on (KNX), and a blind set to a position no longer gets its stop button pressed
+* (@Garfonso) A wake word said once more at the start of a request ("Alexa, switch the light on") is no longer taken for a device
 
 ### 1.24.0 (2026-12-27)
 * (@GermanBluefox) The passwords and encryption keys of the ESPHome satellites are stored encrypted (needs js-controller 7.0.7)

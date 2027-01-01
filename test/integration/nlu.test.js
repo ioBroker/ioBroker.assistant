@@ -262,6 +262,21 @@ test('level on a dimmer WITHOUT a switch → no secondary write', () => {
     assert.equal(r.also, undefined);
 });
 
+test('level on a blind does not press its stop button', () => {
+    const blind = {
+        name: 'Rollladen',
+        room: 'Bad',
+        type: 'blind',
+        controls: { level: 'b.level', stop: 'b.stop' },
+        writable: { level: true, stop: true },
+        types: { level: 'number', stop: 'boolean' },
+        roles: { level: 'level.blind', stop: 'button.stop.blind' },
+    };
+    const r = new Nlu(['Bad'], [blind]).parse('Rollladen auf 50 Prozent');
+    assert.equal(r.stateId, 'b.level');
+    assert.equal(r.also, undefined);
+});
+
 test('on/off on a dimmer without a boolean switch → full/zero level, not true/false', () => {
     const dimmer = {
         name: 'Lampe',
