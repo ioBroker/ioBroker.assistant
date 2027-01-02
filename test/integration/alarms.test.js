@@ -287,42 +287,9 @@ test('AlarmManager: restore keeps disabled, drops missed one-shot', () => {
     const nowRef = { t: 100_000 };
     const { mgr } = makeManager(nowRef);
     const res = mgr.restore([
-        {
-            id: 'x',
-            label: 'off',
-            room: '',
-            source: '',
-            hour: 7,
-            minute: 0,
-            weekdays: [],
-            enabled: false,
-            createdAt: 0,
-            nextFireAt: 0,
-        },
-        {
-            id: 'y',
-            label: 'missed',
-            room: '',
-            source: '',
-            hour: 7,
-            minute: 0,
-            weekdays: [],
-            enabled: true,
-            createdAt: 0,
-            nextFireAt: 50_000,
-        },
-        {
-            id: 'z',
-            label: 'weekly',
-            room: '',
-            source: '',
-            hour: 7,
-            minute: 0,
-            weekdays: [1],
-            enabled: true,
-            createdAt: 0,
-            nextFireAt: 0,
-        },
+        { id: 'x', label: 'off', room: '', source: '', hour: 7, minute: 0, weekdays: [], enabled: false, createdAt: 0, nextFireAt: 0 },
+        { id: 'y', label: 'missed', room: '', source: '', hour: 7, minute: 0, weekdays: [], enabled: true, createdAt: 0, nextFireAt: 50_000 },
+        { id: 'z', label: 'weekly', room: '', source: '', hour: 7, minute: 0, weekdays: [1], enabled: true, createdAt: 0, nextFireAt: 0 },
     ]);
     assert.equal(res.restored, 2); // disabled kept + recurring rescheduled
     assert.equal(res.dropped, 1); // missed one-shot
