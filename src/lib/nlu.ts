@@ -55,8 +55,8 @@ export interface NluIntent {
     /** Value to write (bool for on/off, number for level, hex/temp string for color). */
     value?: boolean | number | string;
     /**
-     * Secondary write applied after the primary one — used to also flip a dimmer's on/off switch when
-     * setting its level ("30%" → level 30 **and** switch on), when the device has a separate switch control.
+     * The on/off switch that belongs to a level ("30%" → level 30 **and** switch on), when the device has a separate
+     * switch control. Written after the level, and only when the switch does not follow by itself.
      */
     also?: { stateId: string; value: boolean };
     /** Matched room display name, if any. */
@@ -605,6 +605,9 @@ const ON_OFF_QUERY_WORDS = [
  */
 const METER_SUFFIX =
     /(CONSUMPTION|ELECTRIC_POWER|CURRENT|VOLTAGE|ENERGY|POWER|LOWBAT|BATTERY|UNREACH|RSSI|TEMPERATURE)$/i;
+
+/** Roles of a control that is pressed, not switched (`button.stop.blind`). */
+const BUTTON_ROLE = /^(?:button|action)(?:\.|$)/i;
 
 // ── Timers / reminders (de/en/ru) ───────────────────────────────────────────
 /**
@@ -2242,7 +2245,8 @@ export class Nlu {
     /**
      * The device's on/off switch control (state id) other than `excludeStateId`, so a level command can also
      * power the device on. Role-based: a writable control with a `switch…` role wins; otherwise any writable
-     * boolean, non-metering control; '' if the device has no separate switch.
+     * boolean, non-metering control that is no button ("blind to 50 %" must not press its stop button); '' if the
+     * device has no separate switch.
      */
     private findSwitch(device: NluDevice, excludeStateId: string): string {
         const roles = device.roles || {};
@@ -2255,7 +2259,7 @@ export class Nlu {
             if (/^switch(\.|$)/i.test(role)) {
                 return id; // a role-confirmed switch is the best match
             }
-            if (!fallback && device.types[key] === 'boolean') {
+            if (!fallback && device.types[key] === 'boolean' && !BUTTON_ROLE.test(role)) {
                 fallback = id; // any writable boolean control as a fallback
             }
         }

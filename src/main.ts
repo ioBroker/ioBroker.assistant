@@ -78,6 +78,7 @@ import { isLateReply, readTranscribeRequest } from './lib/messages';
 import { PresenceTracker, buildPresencePrompt, parsePresenceRows, type PresenceInfo } from './lib/presence';
 import { describeTargets, findTarget, isBroadcast, parseTargetRows, type TargetGroup } from './lib/targets';
 import { matchRoutine, parseRoutineRows, type Routine } from './lib/routines';
+import { switchAfterLevel } from './lib/levelSwitch';
 import { isShowRequest, parsePlaces, parseShowCommand, showLanguage, showReply, type ShowCommand } from './lib/home3d';
 import {
     StandardRegistry,
@@ -184,6 +185,7 @@ import {
     wakeWordLanguage,
     wakeWordPurpose,
     type WakeWordProfile,
+    withoutWakeWord,
 } from './lib/voice/wakeWordLanguage';
 import {
     MEDIA_COMMANDS,
@@ -756,6 +758,8 @@ class Assistant extends Adapter {
     private readonly satDeviceById = new Map<string, string>();
     /** Satellite ids that already have the wake-word states — only ESPHome devices report any. */
     private readonly satWakeWordStatesEnsured = new Set<string>();
+    /** Ids of the wake words each ESPHome satellite listens to, by the name of the device. */
+    private readonly activeWakeWords = new Map<string, string[]>();
     /** Timers already mirrored onto the ESPHome satellites, so we can tell a cancel from an update. */
     private mirroredTimers = new Map<string, TimerInfo>();
     /** Per satellite: resolves once its control objects exist, so state writes can wait for them. */
@@ -1535,6 +1539,11 @@ class Assistant extends Adapter {
         this.setStateAsync('text.request', { val: question, ack: true }).catch(() => {});
         this.setQuerySource(source);
         this.log.info(`Voice Q (${source}): ${question}`);
+        question = withoutWakeWord(
+            question,
+            [...(this.activeWakeWords.get(source) ?? []), ...(origin.wakeWord ? [origin.wakeWord] : [])],
+            [...this.lastNluDevices.values()].flatMap(last => last.model.devices.map(device => device.name)),
+        );
         const answer = await this.answer(question, source, { satellite: source, ...origin });
         this.log.info(`Voice A (${source}): ${answer}`);
         this.setStateAsync('text.response', { val: answer, ack: true }).catch(() => {});
@@ -2207,6 +2216,7 @@ class Assistant extends Adapter {
      * adapter and is read back from the device rather than mirrored optimistically.
      */
     private async updateSatelliteWakeWords(device: string, room: string, config: WakeWordConfig): Promise<void> {
+        this.activeWakeWords.set(device, config.active);
         const id = await this.ensureSatelliteObjects(device, room);
         const base = `satellites.${id}`;
 
@@ -7700,13 +7710,20 @@ class Assistant extends Adapter {
                 `${dev}${where} did not respond.`,
             );
         }
-        // Secondary write: also flip the device's on/off switch when setting a level (e.g. dimmer that needs
-        // an explicit power-on besides the level). Same device → covered by the write-ACL check above.
-        if (intent.also) {
-            this.log.debug(
-                `NLU control ${device.name} (also): set_state ${intent.also.stateId} = ${intent.also.value}`,
+        // The on/off switch of the same device → covered by the write-ACL check above.
+        if (intent.also && intent.stateId && intent.value !== undefined) {
+            const written = await switchAfterLevel(
+                {
+                    read: async id => (await this.getForeignStateAsync(id).catch(() => null))?.val,
+                    write: (id, value) => mcp.callTool('set_state', { id, value }),
+                    delay: ms => this.delay(ms),
+                },
+                { stateId: intent.stateId, value: intent.value },
+                intent.also,
             );
-            await mcp.callTool('set_state', { id: intent.also.stateId, value: intent.also.value });
+            this.log.debug(
+                `NLU control ${device.name} (also): ${intent.also.stateId} ${written ? 'set to' : 'is already'} ${intent.also.value}`,
+            );
         }
 
         if (intent.action === 'on') {
