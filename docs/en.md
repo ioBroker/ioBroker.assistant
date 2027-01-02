@@ -245,6 +245,10 @@ request (cached for 5 minutes) and answers straight from it; for days further ou
 `get_weather` tool. From a script: `sendTo('assistant.0', 'getWeather', { when: 'week' }, cb)`.
 Other weather adapters can be selected too — they are then read best-effort as raw data.
 
+If you have a **rain sensor** of your own, enter its state next to the weather source. *"Is it raining?"* is then
+answered from the sensor ("Yes, it is raining."), also without a weather adapter, and the LLM gets to know it as
+well. Questions about later (*"Will it rain?"*, *"Is it raining tomorrow?"*) stay with the weather adapter.
+
 ---
 
 ### Who is at home
@@ -451,7 +455,8 @@ cloud call:
   because an IAQ of 85 means nothing read out loud.
 - **Timers, alarms, time and date** — see §11.
 - **Weather** — "how's the weather?", "will it rain tomorrow?", "how warm will it be the day after
-  tomorrow?", read straight from the configured weather adapter. Other places ("weather in Berlin") and
+  tomorrow?", read straight from the configured weather adapter; "is it raining?" from your rain sensor, if one is
+  configured (§4). Other places ("weather in Berlin") and
   later days ("at the weekend") go to the LLM and its weather tool.
 - **Volume of the speaker you are talking to** — "louder", "quieter", "volume 5" (a 1–10 scale),
   "volume 40 percent", "volume in the bedroom to 3". A named device wins here too: "TV louder" is about

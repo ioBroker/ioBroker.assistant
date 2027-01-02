@@ -750,6 +750,33 @@ test('weather: house sensors, other places and later days keep their own paths',
     assert.equal(new Nlu([], [light]).parse('Wie wird das Wetter morgen?'), null);
 });
 
+test('weather: "is it raining?" is a question for the rain sensor', () => {
+    const ask = opts => {
+        const nlu = new Nlu(['Wohnzimmer'], [light, temp], [], opts);
+        return text => {
+            const i = nlu.parse(text);
+            return i ? `${i.action} ${i.rain ? 'sensor' : i.when}` : null;
+        };
+    };
+    const both = ask({ weather: true, rainSensor: true });
+    for (const text of ['Regnet es?', 'regnet es gerade', 'Regnet es noch?', 'Is it raining?', 'Идёт дождь?']) {
+        assert.equal(both(text), 'weatherQuery sensor', text);
+    }
+    assert.equal(both('Regnet es morgen?'), 'weatherQuery tomorrow', 'a day is the forecast');
+    assert.equal(both('Regnet es heute noch?'), 'weatherQuery today');
+    assert.equal(both('Wird es regnen?'), 'weatherQuery now', 'the future is the forecast');
+    assert.equal(both('Will it rain?'), 'weatherQuery now');
+    assert.equal(both('Schneit es?'), 'weatherQuery now', 'a rain sensor knows no snow');
+    assert.equal(both('Wie ist das Wetter, regnet es?'), 'weatherQuery now', 'the whole weather was asked for');
+    assert.equal(both('Regnet es in Berlin?'), null, 'another place → LLM');
+
+    const sensorOnly = ask({ rainSensor: true });
+    assert.equal(sensorOnly('Regnet es?'), 'weatherQuery sensor');
+    assert.equal(sensorOnly('Regnet es morgen?'), null, 'no forecast without a weather source → LLM');
+    assert.equal(sensorOnly('Wie ist das Wetter?'), null);
+    assert.equal(ask({ weather: true })('Regnet es?'), 'weatherQuery now', 'without a sensor as before');
+});
+
 // ── Satellite volume ────────────────────────────────────────────────────────────
 
 test('volume: absolute levels on a 1–10 scale or in percent', () => {

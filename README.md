@@ -238,6 +238,7 @@ train it twice.
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+* (@Garfonso) A rain sensor can be selected in the settings: "Is it raining?" is answered from it, without an LLM
 * (@Garfonso) A question about a door or window contact is answered with "open" or "closed" instead of "on" or "off"
 
 ### 1.24.0 (2026-12-27)

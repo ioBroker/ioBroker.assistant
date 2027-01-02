@@ -3,8 +3,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
+    buildRainAnswer,
     buildWeatherReport,
     buildWeatherPrompt,
+    isRaining,
     trimReport,
     wmoText,
     WEATHER_ADAPTERS,
@@ -314,4 +316,19 @@ test('buildWeatherAnswer: nothing for the asked day → empty, so the LLM gets t
         buildWeatherAnswer({ ...spoken, current: undefined }, 'de', 'now').startsWith('Heute 6 bis 13 Grad'),
         true,
     );
+});
+
+test('rain sensor: boolean or amount, and no answer without a value', () => {
+    for (const value of [true, 0.2, 'true', '1']) {
+        assert.equal(isRaining(value), true, String(value));
+    }
+    for (const value of [false, 0, 'false', '0']) {
+        assert.equal(isRaining(value), false, String(value));
+    }
+    for (const value of [null, undefined, '', 'n/a', NaN]) {
+        assert.equal(isRaining(value), null, String(value));
+    }
+    assert.equal(buildRainAnswer(true, 'de'), 'Ja, es regnet.');
+    assert.equal(buildRainAnswer(false, 'de'), 'Nein, es regnet nicht.');
+    assert.equal(buildRainAnswer(true, 'fr'), 'Yes, it is raining.', 'other languages as elsewhere: English');
 });

@@ -87,6 +87,8 @@ export interface NluIntent {
     // ── Weather (action 'weatherQuery') ──
     /** Which part of the forecast was asked for. */
     when?: WeatherWhen;
+    /** Only whether it is raining at the moment: answered from the rain sensor. */
+    rain?: boolean;
     // ── Satellite volume (action 'volumeSet'): `value` = absolute level 0–100, or `delta` ──
     /** Relative change in percentage points ("lauter" = +10). */
     delta?: number;
@@ -107,6 +109,8 @@ export type WeatherWhen = 'now' | 'today' | 'tomorrow' | 'dayAfter';
 export interface NluOptions {
     /** A weather source is configured, so weather questions can be answered locally. */
     weather?: boolean;
+    /** A rain sensor is configured, so "is it raining?" can be answered from it. */
+    rainSensor?: boolean;
 }
 
 const TURN_ON = new Set([
@@ -477,6 +481,10 @@ const RAIN_TOKENS = new Set([
     'снег',
     'гроза',
 ]);
+/** Of the {@link RAIN_TOKENS} those a rain sensor can answer: it knows no snow and no thunderstorm. */
+const RAIN_SENSOR_TOKENS = new Set(['regnet', 'regnen', 'regen', 'rain', 'raining', 'дождь', 'дождя']);
+/** "Will it rain?" is about the forecast, not about the sensor (whole words of the full text). */
+const RAIN_FUTURE = new Set(['wird', 'soll', 'kommt', 'will', 'going', 'gonna', 'будет', 'пойдет']);
 /** A weather question about some other place or a later day is left to the LLM and its `get_weather` tool. */
 const WEATHER_ELSEWHERE = new Set(['in', 'fuer', 'for', 'в', 'во', 'для']);
 const WEATHER_LATER_RE =
@@ -1928,10 +1936,11 @@ export class Nlu {
      * "Wie wird das Wetter morgen?", "regnet es heute?", "wie warm wird es übermorgen?" (de/en/ru) → the
      * configured weather adapter, read and spoken without an LLM. Only today, tomorrow and the day after
      * — other days, other places ("Wetter in Berlin") and the plain "wie warm ist es" (the house sensors,
-     * see {@link parseCategoryQuery}) stay with their own paths.
+     * see {@link parseCategoryQuery}) stay with their own paths. "Regnet es?" about this moment is a question for the
+     * rain sensor, if there is one.
      */
     private parseWeatherQuery(p: Prepared, features: CommandFeatures): NluIntent | null {
-        if (!this.opts.weather) {
+        if (!this.opts.weather && !this.opts.rainSensor) {
             return null;
         }
         const t = p.joined;
@@ -1959,10 +1968,20 @@ export class Nlu {
             return null;
         }
         // The filler list drops prepositions from the tokens, so look for them in the full text.
-        if (WEATHER_LATER_RE.test(t) || p.norm.split(/\s+/).some(w => WEATHER_ELSEWHERE.has(w))) {
+        const words = p.norm.split(/\s+/);
+        if (WEATHER_LATER_RE.test(t) || words.some(w => WEATHER_ELSEWHERE.has(w))) {
             return null;
         }
-        return { action: 'weatherQuery', when, confidence: 0.85 };
+        if (
+            this.opts.rainSensor &&
+            when === 'now' &&
+            !weatherWord &&
+            tokens.some(w => RAIN_SENSOR_TOKENS.has(w)) &&
+            !words.some(w => RAIN_FUTURE.has(w))
+        ) {
+            return { action: 'weatherQuery', when, rain: true, confidence: 0.85 };
+        }
+        return this.opts.weather ? { action: 'weatherQuery', when, confidence: 0.85 } : null;
     }
 
     /**

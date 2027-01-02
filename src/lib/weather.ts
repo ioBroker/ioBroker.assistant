@@ -790,3 +790,36 @@ export function buildWeatherAnswer(
     }
     return sentences.join(' ');
 }
+
+const RAIN_ANSWER: Record<string, { yes: string; no: string }> = {
+    en: { yes: 'Yes, it is raining.', no: 'No, it is not raining.' },
+    de: { yes: 'Ja, es regnet.', no: 'Nein, es regnet nicht.' },
+    ru: { yes: 'Да, идёт дождь.', no: 'Нет, дождя нет.' },
+};
+
+/**
+ * What a rain sensor says: a boolean, or an amount of rain, where everything above 0 is rain. Null when the value is
+ * neither, so nobody is told that it is dry because the sensor has no value.
+ */
+export function isRaining(value: unknown): boolean | null {
+    if (typeof value === 'boolean') {
+        return value;
+    }
+    if (typeof value === 'number') {
+        return Number.isFinite(value) ? value > 0 : null;
+    }
+    if (typeof value === 'string') {
+        const text = value.trim().toLowerCase();
+        if (text === 'true' || text === 'false') {
+            return text === 'true';
+        }
+        return text && Number.isFinite(Number(text)) ? Number(text) > 0 : null;
+    }
+    return null;
+}
+
+/** "Is it raining?" answered from the rain sensor, as a sentence to be read aloud. */
+export function buildRainAnswer(raining: boolean, lang: string): string {
+    const t = RAIN_ANSWER[lang] || RAIN_ANSWER.en;
+    return raining ? t.yes : t.no;
+}

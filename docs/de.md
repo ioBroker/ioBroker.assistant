@@ -254,6 +254,10 @@ gelegt (5 Minuten gecacht) und antwortet direkt daraus; für weitere Tage ruft e
 `get_weather` auf. Aus einem Skript: `sendTo('assistant.0', 'getWeather', { when: 'week' }, cb)`.
 Andere Wetter-Adapter lassen sich ebenfalls wählen — sie werden dann bestmöglich als Roh-Daten gelesen.
 
+Hast du einen eigenen **Regensensor**, trage seinen State neben der Wetter-Quelle ein. *„Regnet es?"* wird dann
+aus dem Sensor beantwortet („Ja, es regnet."), auch ganz ohne Wetter-Adapter, und das LLM erfährt es ebenfalls.
+Fragen nach später (*„Wird es regnen?"*, *„Regnet es morgen?"*) bleiben beim Wetter-Adapter.
+
 ---
 
 ### Wer ist zuhause
@@ -465,7 +469,7 @@ Cloud-Aufruf kosten:
   („gut", „mäßig") — ein IAQ von 85 sagt vorgelesen niemandem etwas.
 - **Timer, Wecker, Zeit und Datum** — siehe §11.
 - **Wetter** — „wie ist das Wetter?", „regnet es morgen?", „wie warm wird es übermorgen?", direkt aus dem
-  eingestellten Wetter-Adapter vorgelesen. Andere Orte („Wetter in Berlin") und spätere Tage („am
+  eingestellten Wetter-Adapter vorgelesen; „regnet es?" aus deinem Regensensor, falls eingestellt (§4). Andere Orte („Wetter in Berlin") und spätere Tage („am
   Wochenende") gehen ans LLM und sein Wetter-Tool.
 - **Lautstärke des Lautsprechers, mit dem du sprichst** — „lauter", „leiser", „Lautstärke 5" (Skala 1–10),
   „Lautstärke 40 Prozent", „Lautstärke im Schlafzimmer auf 3". Auch hier gewinnt ein genanntes Gerät:
