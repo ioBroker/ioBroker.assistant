@@ -977,6 +977,13 @@ const WEEKDAYS: [RegExp, number][] = [
 ];
 
 /**
+ * The English "am" of a clock time ("12 am", "12 o'clock am"). In German "am" is a preposition: "am Montag um 12 Uhr" is
+ * noon, and so is "um 12 am Montag" — there it stands after the hour, but a day follows.
+ */
+const AM_RE =
+    /(?:\d\s*|clock\s+)am(?![\p{L}])(?!\s+(?:\d|\p{L}+tag|mittwoch|sonnabend|abend|morgen|wochenende|naechsten|kommenden))/u;
+
+/**
  * Parse a clock time from free text (de/en/ru): "7:30", "7 Uhr", "7 Uhr 30", "halb acht" (7:30),
  * "viertel nach sieben" (7:15), "viertel vor acht"/"dreiviertel acht" (7:45), "zwanzig nach sieben" (7:20),
  * "zehn vor acht" (7:50), "fünf nach halb acht" (7:35), "half past seven", "twenty past seven",
@@ -998,7 +1005,7 @@ export function parseClockTime(text: string): { hour: number; minute: number } |
         .join(' ');
 
     const pm = /(?<![\p{L}])(pm|nachmittags|abends|вечера)(?![\p{L}])/u.test(t);
-    const am = /(?<![\p{L}])(am|morgens|vormittags|utra|утра|nachts)(?![\p{L}])/u.test(t);
+    const am = AM_RE.test(t) || /(?<![\p{L}])(morgens|vormittags|utra|утра|nachts)(?![\p{L}])/u.test(t);
     const applyMeridiem = (h: number): number => {
         if (pm && h < 12) {
             return h + 12;
