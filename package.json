@@ -21,7 +21,7 @@
     "@anthropic-ai/sdk": "^1.17.0",
     "@aws-sdk/client-polly": "^3.1184.0",
     "@aws-sdk/client-transcribe-streaming": "^3.1184.0",
-    "@iobroker/adapter-core": "^3.4.3",
+    "@iobroker/adapter-core": "^3.5.0",
     "@iobroker/mcp-server": "^1.10.4",
     "microsoft-cognitiveservices-speech-sdk": "^1.53.0",
     "multicast-dns": "^7.2.5",
