@@ -180,6 +180,41 @@ test('NLU: english + russian alarm set', () => {
     assert.equal(ru.hour, 7);
 });
 
+test('the German "am" is no English a.m.: "am Montag um 12 Uhr" is noon', () => {
+    const noon = { hour: 12, minute: 0 };
+    for (const text of [
+        'am Montag um 12 Uhr',
+        'am Montag um zwölf',
+        'um 12 Uhr am Montag',
+        'um 12 am Montag',
+        'um 12 am Mittwoch',
+        'um 12 am 24.12.',
+        'am Wochenende um 12:00',
+    ]) {
+        assert.deepEqual(parseClockTime(text), noon, text);
+    }
+    assert.deepEqual(parseClockTime('am Freitag um viertel nach zwölf'), { hour: 12, minute: 15 });
+
+    const midnight = { hour: 0, minute: 0 };
+    for (const text of [
+        '12 am',
+        '12am',
+        'at 12:00 am',
+        "12 o'clock am",
+        '12 am on Monday',
+        '12 am tomorrow',
+        'am Montag um 12 Uhr nachts',
+    ]) {
+        assert.deepEqual(parseClockTime(text), midnight, text);
+    }
+    assert.deepEqual(parseClockTime('7 am'), { hour: 7, minute: 0 });
+
+    const r = nlu.parse('Wecker am Montag um 12 Uhr');
+    assert.equal(r.action, 'alarmSet');
+    assert.equal(r.hour, 12);
+    assert.deepEqual(r.weekdays, [1]);
+});
+
 // ── computeNextFire ─────────────────────────────────────────────────────────
 test('computeNextFire: one-shot today vs tomorrow', () => {
     // Monday 2024-01-01 10:00 local.

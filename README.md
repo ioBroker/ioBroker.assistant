@@ -239,6 +239,7 @@ train it twice.
 -->
 ### **WORK IN PROGRESS**
 * (@Garfonso) A question about a door or window contact is answered with "open" or "closed" instead of "on" or "off"
+* (@GermanBluefox) "Wecker am Montag um 12 Uhr" sets the alarm to noon instead of midnight: the German "am" was read as the English "am"
 
 ### 1.24.0 (2026-12-27)
 * (@GermanBluefox) The passwords and encryption keys of the ESPHome satellites are stored encrypted (needs js-controller 7.0.7)
