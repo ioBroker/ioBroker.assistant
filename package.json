@@ -25,7 +25,7 @@
     "@iobroker/mcp-server": "^1.10.4",
     "microsoft-cognitiveservices-speech-sdk": "^1.53.0",
     "multicast-dns": "^7.2.5",
-    "openai": "^7.69.0"
+    "openai": "^7.82.1"
   },
   "devDependencies": {
     "@alcalzone/release-script": "^5.2.1",
